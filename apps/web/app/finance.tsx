@@ -3,10 +3,10 @@ import {
   Landmark,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
-  Wallet,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type {
@@ -1275,6 +1275,15 @@ export function FinancePage({
           >
             Add goal
           </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Refresh finance"
+            title="Refresh finance"
+            onClick={() => void refresh()}
+          >
+            <RefreshCw aria-hidden="true" />
+          </button>
         </div>
       </div>
 
@@ -1792,13 +1801,6 @@ export function FinancePage({
         </div>
       )}
 
-      <button
-        type="button"
-        className="finance-reload"
-        onClick={() => void refresh()}
-      >
-        <Wallet aria-hidden="true" /> Refresh
-      </button>
       {actionError ? <p role="alert">{actionError}</p> : null}
       {entryOpen ? (
         <EntryDialog onClose={() => setEntryOpen(false)} onSaved={refresh} />

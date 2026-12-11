@@ -4574,6 +4574,10 @@ nav[aria-label="Workspace"] {
   border-left: 1px solid var(--border);
 }
 
+.finance-month {
+  gap: 7px;
+}
+
 .finance-summary > div:first-of-type {
   padding-left: 0;
   border-left: 0;
@@ -4940,7 +4944,8 @@ nav[aria-label="Workspace"] {
 /* Finance ledger ------------------------------------------------ */
 
 .finance-summary {
-  grid-template-columns: 150px repeat(5, minmax(0, 1fr));
+  grid-template-columns: 180px repeat(5, minmax(0, 1fr));
+  column-gap: 18px;
 }
 
 .finance-meta {
@@ -5930,4 +5935,64 @@ nav[aria-label="Workspace"] {
   .trip-itinerary-form .secondary {
     grid-column: span 2;
   }
+}
+
+/* Shared entrance and hover motion for the newer finance, travel and report cards. */
+.finance-panel,
+.travel-trip,
+.reports-detail,
+.reports-row {
+  animation: enter 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.finance-panel:nth-child(2),
+.travel-trip:nth-child(2),
+.reports-row:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.finance-panel:nth-child(3),
+.travel-trip:nth-child(3),
+.reports-row:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.finance-panel:nth-child(4),
+.travel-trip:nth-child(4),
+.reports-row:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+.finance-panel:nth-child(5),
+.travel-trip:nth-child(5),
+.reports-row:nth-child(5) {
+  animation-delay: 180ms;
+}
+
+.reports-detail {
+  animation-delay: 60ms;
+}
+
+.travel-trip {
+  transition:
+    transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.travel-trip:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow);
+}
+
+.reports-row {
+  transition:
+    transform 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.reports-row:hover {
+  transform: translateY(-1px);
 }
