@@ -9,7 +9,15 @@ working until the owner pilot in the handoff is complete.
 
 - Manual entries: income, expense and saving.
 - Monthly category budgets with exact minor-unit reporting.
-- Accounts (manual, current/savings/credit) and CSV statement import.
+- Accounts (manual, current/savings/credit) with holder name, sort code,
+  masked last four digits and an edit flow. Full account numbers are never
+  stored.
+- Account context: all accounts, a single account, or manual entries. The
+  summary and ledger follow the selection; budgets stay explicitly global.
+- CSV statement import with local header aliases, date/amount normalisation and
+  sensitive-column stripping.
+- Optional AI header mapping. Only column names are sent, never transaction
+  rows, amounts, account numbers or merchant values.
 - Idempotent imports keyed by `provider_id` per account.
 - Pending exposure, booked spend, refunds, remaining and after-pending totals.
 - Budget periods with allocation, carry and a closed state.
@@ -48,6 +56,15 @@ provider_id,date,description,amount,currency,kind,status,category
 
 - `provider_id` is optional; a stable id is generated from the date, amount and
   merchant when it is absent.
+- Common aliases work locally: `transaction_date`, `posted_date`,
+  `date_completed`, `description`, `payee`, `debit`, `credit`, `money_out`,
+  `money_in`, `reference`, `ccy`, and similar. Dates may be `YYYY-MM-DD` or
+  `DD/MM/YYYY`.
+- Sensitive columns such as account number, sort code, card number, IBAN,
+  address, postcode, phone, email and balance are ignored.
+- If the headers are unfamiliar, **Map headers with AI** sends only the header
+  names to the finance model and uses the returned mapping locally. The raw
+  statement is never sent.
 - `date` is `YYYY-MM-DD`.
 - `amount` is a decimal; use a leading minus for a purchase, or set `kind`
   explicitly. Positive amounts default to `income` when `kind` is absent.
@@ -73,6 +90,7 @@ allowlisted by the Next.js proxy.
 | `GET` | `/api/finance/transactions?month=&limit=&offset=` | Combined manual and bank ledger |
 | `POST` | `/api/finance/transactions/import` | Idempotent statement rows |
 | `PATCH` | `/api/finance/transactions/{id}/annotations` | Local category, note, exclusion |
+| `POST` | `/api/finance/transactions/import/analyze` | Map unknown CSV headers only |
 | `GET/POST` | `/api/finance/accounts` | List or create accounts |
 | `PATCH` | `/api/finance/accounts/{id}` | Edit an account |
 | `PUT` | `/api/finance/budgets/{id}/period` | Allocation, carry and close for a month |
@@ -96,7 +114,9 @@ FINANCE_SYNC_INTERVAL_HOURS=12
 
 The private key and session key must be mounted read-only into the API and kept
 out of Git, logs, n8n history and model prompts. The flag stays `false` until
-the provider and restricted production onboarding are verified.
+the provider and restricted production onboarding are verified. Account setup
+and application registration stay in the Enable Banking control panel; the app
+does not implement a duplicate setup API.
 
 ## Enable Banking next pass
 

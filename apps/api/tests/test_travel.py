@@ -83,3 +83,59 @@ def test_travel_crud(monkeypatch: pytest.MonkeyPatch) -> None:
             f"/api/travel/trips/{trip_id}", headers=write
         ).json() == {"deleted": True}
         assert owner_client.get("/api/travel/trips").json() == []
+
+
+def test_trip_planner_defaults_and_structured_items(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HQ_WEB_PORT", "3000")
+    db, token = build()
+    with patch.object(database, "engine", return_value=db):
+        c = client(db, token)
+        trip = c.post(
+            "/api/travel/trips",
+            headers=write,
+            json={
+                "name": "Lisbon",
+                "destination": "Lisbon",
+                "kind": "trip",
+                "travelers": "Toni, Sam",
+                "visa_status": "not_needed",
+            },
+        )
+        assert trip.status_code == 201, trip.text
+        data = trip.json()
+        assert data["kind"] == "trip"
+        assert data["travelers"] == "Toni, Sam"
+        assert len(data["documents"]) == 5
+        assert data["itinerary"] == []
+
+        updated = c.patch(
+            f"/api/travel/trips/{data['id']}",
+            headers=write,
+            json={
+                "documents": [
+                    {"id": "doc-1", "label": "Passport", "done": True},
+                    {"id": "doc-2", "label": "Insurance", "done": False},
+                ],
+                "itinerary": [
+                    {
+                        "id": "day-1",
+                        "day": "Day 1",
+                        "title": "Arrive",
+                        "note": "Check in after 15:00",
+                    }
+                ],
+            },
+        )
+        assert updated.status_code == 200
+        assert updated.json()["documents"][0]["done"] is True
+        assert updated.json()["itinerary"][0]["title"] == "Arrive"
+
+        social = c.post(
+            "/api/travel/trips",
+            headers=write,
+            json={"name": "Dinner", "kind": "social"},
+        )
+        assert social.json()["kind"] == "social"
+        assert len(social.json()["documents"]) == 4

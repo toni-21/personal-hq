@@ -166,7 +166,7 @@ const reportPath = new RegExp(
   `^(?:(daily|weekly)|failures(?:/${uuid}/resolve)?|${uuid})?$`,
 );
 const financePath = new RegExp(
-  `^(?:entries(?:/${uuid})?|budgets(?:/${uuid}(?:/period)?)?|goals(?:/${uuid})?|accounts(?:/${uuid})?|transactions|transactions/import|transactions/${uuid}/annotations|overview|connections)?$`,
+  `^(?:entries(?:/${uuid})?|budgets(?:/${uuid}(?:/period)?)?|goals(?:/${uuid})?|accounts(?:/${uuid})?|transactions|transactions/import|transactions/import/analyze|transactions/${uuid}/annotations|overview|connections)?$`,
 );
 const travelPath = new RegExp(`^(?:trips(?:/${uuid})?)?$`);
 
@@ -272,7 +272,8 @@ function allowFinance(method, path) {
   if (!path) return method === "GET";
   if (path === "overview" || path === "connections") return method === "GET";
   if (path === "transactions") return method === "GET";
-  if (path === "transactions/import") return method === "POST";
+  if (path === "transactions/import" || path === "transactions/import/analyze")
+    return method === "POST";
   if (path.startsWith("transactions/")) {
     return path.endsWith("/annotations") && method === "PATCH";
   }

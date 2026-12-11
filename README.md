@@ -25,7 +25,8 @@ your notes as plain Markdown in a vault you already own.
   AI summary, with automation failures on the same page.
 - **Finance** — a bank-ready ledger with manual entries, CSV statement import,
   pending/refund-aware budgets, category review and savings goals.
-- **Life & Travel** — trips with dates, status and notes.
+- **Life & Travel** — trips and social plans, travellers, visa state,
+  document checklists and day-by-day itineraries.
 - **AI workspace** — Open WebUI in a resizable panel with live, scoped tools.
   The assistant can create and edit records after confirmation; it cannot delete
   permanently, read the database password or reach the shell.

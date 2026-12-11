@@ -1,5 +1,13 @@
 "use client";
-import { Landmark, Plus, Search, Trash2, Upload, Wallet } from "lucide-react";
+import {
+  Landmark,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  Wallet,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type {
   Account,
@@ -396,6 +404,24 @@ function minorMoney(value: number) {
   return money(value / 100);
 }
 
+function transactionTotals(rows: Transaction[]) {
+  let income = 0;
+  let spend = 0;
+  let savings = 0;
+  let pending = 0;
+  for (const row of rows) {
+    if (row.kind === "income") income += row.gbp_minor;
+    else if (row.kind === "saving") savings += row.gbp_minor;
+    else if (row.kind === "purchase" || row.kind === "fee") {
+      if (row.status === "pending") pending += row.gbp_minor;
+      else spend += row.gbp_minor;
+    } else if (row.kind === "refund" && row.status === "booked") {
+      spend -= row.gbp_minor;
+    }
+  }
+  return { income, spend, savings, pending, cash: income - spend };
+}
+
 function csvCells(line: string) {
   const cells: string[] = [];
   let value = "";
@@ -420,7 +446,35 @@ function csvCells(line: string) {
   return cells;
 }
 
-function parseStatementCsv(text: string): {
+type HeaderMapping = Partial<Record<string, string | null>>;
+
+function normalizedHeader(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, "_");
+}
+
+function csvHeaderNames(text: string) {
+  const first = text.split(/\r?\n/).find((line) => line.trim());
+  return first ? csvCells(first) : [];
+}
+
+function isoDate(value: string) {
+  const raw = value.trim().slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const short = raw.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/);
+  if (short) {
+    return `${short[3]}-${short[2].padStart(2, "0")}-${short[1].padStart(2, "0")}`;
+  }
+  const tiny = raw.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{2})$/);
+  if (tiny) {
+    return `20${tiny[3]}-${tiny[2].padStart(2, "0")}-${tiny[1].padStart(2, "0")}`;
+  }
+  return "";
+}
+
+function parseStatementCsv(
+  text: string,
+  mapping: HeaderMapping = {},
+): {
   rows: ImportRow[];
   error: string;
 } {
@@ -430,34 +484,102 @@ function parseStatementCsv(text: string): {
       rows: [],
       error: "Add a header row and at least one transaction.",
     };
-  const headers = csvCells(lines[0]).map((header) =>
-    header.toLowerCase().replace(/\s+/g, "_"),
-  );
-  const dateKey = headers.includes("date") ? "date" : "value_on";
-  if (!headers.includes(dateKey) || !headers.includes("amount"))
-    return { rows: [], error: "The CSV needs date and amount columns." };
+  const rawHeaders = csvCells(lines[0]);
+  const headers = rawHeaders.map(normalizedHeader);
+  const find = (key: string, aliases: string[]) => {
+    const mapped = mapping[key];
+    if (mapped) {
+      const index = headers.indexOf(normalizedHeader(mapped));
+      if (index >= 0) return index;
+    }
+    for (const alias of aliases) {
+      const index = headers.indexOf(alias);
+      if (index >= 0) return index;
+    }
+    return -1;
+  };
+  const dateIndex = find("date", [
+    "date",
+    "value_on",
+    "transaction_date",
+    "posted_date",
+    "completed_date",
+    "date_completed",
+  ]);
+  const amountIndex = find("amount", ["amount", "value", "transaction_amount"]);
+  const debitIndex = find("debit", [
+    "debit",
+    "debit_amount",
+    "money_out",
+    "paid_out",
+  ]);
+  const creditIndex = find("credit", [
+    "credit",
+    "credit_amount",
+    "money_in",
+    "paid_in",
+  ]);
+  if (dateIndex < 0 || (amountIndex < 0 && debitIndex < 0 && creditIndex < 0))
+    return {
+      rows: [],
+      error:
+        "The CSV needs a date and an amount, debit or credit column. Use AI mapping if the headers are unfamiliar.",
+    };
+  const descriptionIndex = find("description", [
+    "description",
+    "merchant",
+    "payee",
+    "details",
+    "narrative",
+    "memo",
+  ]);
+  const providerIndex = find("provider_id", [
+    "provider_id",
+    "transaction_id",
+    "id",
+    "reference_id",
+  ]);
+  const referenceIndex = find("reference", ["reference", "ref", "notes"]);
+  const currencyIndex = find("currency", ["currency", "ccy"]);
+  const kindIndex = find("kind", ["kind", "transaction_type", "type"]);
+  const statusIndex = find("status", ["status", "state", "cleared"]);
+  const categoryIndex = find("category", ["category", "group"]);
+  const gbpIndex = find("gbp_amount", [
+    "gbp_amount",
+    "gbp",
+    "amount_gbp",
+    "settled_amount",
+  ]);
   const rows: ImportRow[] = [];
   for (let index = 1; index < lines.length; index += 1) {
     if (rows.length >= 1000) break;
     const cells = csvCells(lines[index]);
-    const record = Object.fromEntries(
-      headers.map((header, position) => [header, cells[position] ?? ""]),
-    );
-    const rawAmount = Number(
-      String(record.amount ?? "").replace(/[£$,\s]/g, ""),
-    );
-    const valueOn = String(record[dateKey] ?? "").slice(0, 10);
+    const cell = (position: number) =>
+      position >= 0 ? String(cells[position] ?? "") : "";
+    const dateValue = isoDate(cell(dateIndex));
+    let rawAmount = Number(cell(amountIndex).replace(/[£$€,\s]/g, ""));
+    if (!Number.isFinite(rawAmount) || rawAmount === 0) {
+      const debit = Number(cell(debitIndex).replace(/[£$€,\s]/g, ""));
+      const credit = Number(cell(creditIndex).replace(/[£$€,\s]/g, ""));
+      if (Number.isFinite(debit) && debit !== 0) rawAmount = -debit;
+      else if (Number.isFinite(credit) && credit !== 0) rawAmount = credit;
+    }
     if (
       !Number.isFinite(rawAmount) ||
       rawAmount === 0 ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(valueOn)
+      !/^\d{4}-\d{2}-\d{2}$/.test(dateValue)
     )
       return {
         rows: [],
-        error: `Row ${index} needs a date (YYYY-MM-DD) and a non-zero amount.`,
+        error: `Row ${index} needs a date (YYYY-MM-DD or DD/MM/YYYY) and a non-zero amount.`,
       };
-    const kind = String(
-      record.kind || (rawAmount < 0 ? "purchase" : "income"),
+    const rawKind = String(cell(kindIndex)).toLowerCase();
+    const kind = (
+      rawKind === "debit" || rawKind === "payment" || rawKind === "card payment"
+        ? "purchase"
+        : rawKind === "credit"
+          ? "income"
+          : rawKind || (rawAmount < 0 ? "purchase" : "income")
     ) as ImportRow["kind"];
     if (
       !["purchase", "refund", "income", "saving", "fee", "transfer"].includes(
@@ -466,35 +588,35 @@ function parseStatementCsv(text: string): {
     )
       return { rows: [], error: `Row ${index} has an unsupported kind.` };
     const amountMinor = Math.round(Math.abs(rawAmount) * 100);
-    const gbpMinor = record.gbp_amount
-      ? Math.round(
-          Math.abs(Number(String(record.gbp_amount).replace(/[£$,\s]/g, ""))) *
-            100,
-        )
-      : amountMinor;
-    const merchant = String(
-      record.merchant || record.description || "Statement import",
-    ).slice(0, 200);
+    const gbpValue = Number(cell(gbpIndex).replace(/[£$€,\s]/g, ""));
+    const gbpMinor =
+      Number.isFinite(gbpValue) && gbpValue !== 0
+        ? Math.round(Math.abs(gbpValue) * 100)
+        : amountMinor;
+    const merchant = String(cell(descriptionIndex) || "Statement import").slice(
+      0,
+      200,
+    );
     const slug = merchant
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 40);
+    const status = cell(statusIndex).toLowerCase();
     rows.push({
       provider_id: String(
-        record.provider_id || `csv-${valueOn}-${index}-${amountMinor}-${slug}`,
+        cell(providerIndex) ||
+          `csv-${dateValue}-${index}-${amountMinor}-${slug}`,
       ).slice(0, 200),
       kind,
-      status: record.status === "pending" ? "pending" : "booked",
-      value_on: valueOn,
-      booked_on: record.status === "pending" ? null : valueOn,
+      status: status === "pending" ? "pending" : "booked",
+      value_on: dateValue,
+      booked_on: status === "pending" ? null : dateValue,
       amount_minor: amountMinor,
-      currency: String(record.currency || "GBP")
-        .toUpperCase()
-        .slice(0, 3),
+      currency: (cell(currencyIndex) || "GBP").toUpperCase().slice(0, 3),
       gbp_minor: gbpMinor,
       merchant,
-      reference: String(record.reference || "").slice(0, 200),
-      category: String(record.category || "").slice(0, 60),
+      reference: cell(referenceIndex).slice(0, 200),
+      category: cell(categoryIndex).slice(0, 60),
     });
   }
   if (!rows.length) return { rows: [], error: "No valid transactions found." };
@@ -564,17 +686,30 @@ function useFinanceLedger(month: string, nonce: number) {
   return { rows, total, error };
 }
 
+function formatSortCode(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 6);
+  return digits.replace(/(\d{2})(?=\d)/g, "$1-");
+}
+
 function AccountDialog({
+  account,
   onClose,
   onSaved,
 }: {
+  account?: Account;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const [nickname, setNickname] = useState("Revolut");
-  const [bankName, setBankName] = useState("Revolut");
-  const [masked, setMasked] = useState("");
-  const [kind, setKind] = useState<Account["kind"]>("current");
+  const [nickname, setNickname] = useState(account?.nickname ?? "");
+  const [bankName, setBankName] = useState(account?.bank_name ?? "");
+  const [holderName, setHolderName] = useState(account?.holder_name ?? "");
+  const [sortCode, setSortCode] = useState(
+    formatSortCode(account?.sort_code ?? ""),
+  );
+  const [accountNumber, setAccountNumber] = useState("");
+  const [ibanLast4, setIbanLast4] = useState(account?.iban_last4 ?? "");
+  const [currency, setCurrency] = useState(account?.currency ?? "GBP");
+  const [kind, setKind] = useState<Account["kind"]>(account?.kind ?? "current");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function save(event: React.FormEvent<HTMLFormElement>) {
@@ -582,17 +717,26 @@ function AccountDialog({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/finance/accounts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-HQ-Request": "1" },
-        body: JSON.stringify({
-          bank_name: bankName,
-          nickname,
-          masked_id: masked,
-          currency: "GBP",
-          kind,
-        }),
-      });
+      const payload: Record<string, unknown> = {
+        bank_name: bankName,
+        nickname,
+        holder_name: holderName,
+        sort_code: sortCode,
+        currency,
+        kind,
+      };
+      if (accountNumber.trim()) payload.account_number = accountNumber;
+      if (ibanLast4.trim()) payload.iban_last4 = ibanLast4;
+      const response = await fetch(
+        account
+          ? `/api/finance/accounts/${account.id}`
+          : "/api/finance/accounts",
+        {
+          method: account ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json", "X-HQ-Request": "1" },
+          body: JSON.stringify(payload),
+        },
+      );
       if (!response.ok) {
         setError("Account was not saved.");
         return;
@@ -606,10 +750,14 @@ function AccountDialog({
     }
   }
   return (
-    <dialog open className="finance-dialog" aria-label="New finance account">
+    <dialog
+      open
+      className="finance-dialog wide"
+      aria-label={account ? "Edit finance account" : "New finance account"}
+    >
       <form onSubmit={save}>
         <div className="dialog-head">
-          <b>New account</b>
+          <b>{account ? "Edit account" : "New account"}</b>
           <button
             type="button"
             className="icon-btn"
@@ -621,11 +769,12 @@ function AccountDialog({
         </div>
         <div className="finance-form-row">
           <label>
-            Name
+            Account name
             <input
               value={nickname}
               maxLength={80}
               required
+              placeholder="Revolut current"
               onChange={(event) => setNickname(event.target.value)}
             />
           </label>
@@ -633,21 +782,74 @@ function AccountDialog({
             Bank
             <input
               value={bankName}
+              list="hq-banks"
               maxLength={80}
+              placeholder="Revolut, Lloyds, Monzo…"
               onChange={(event) => setBankName(event.target.value)}
+            />
+            <datalist id="hq-banks">
+              {[
+                "Revolut",
+                "Lloyds",
+                "Monzo",
+                "Starling",
+                "HSBC",
+                "Barclays",
+                "NatWest",
+                "Santander",
+                "Nationwide",
+                "Halifax",
+                "TSB",
+                "Co-operative Bank",
+                "First Direct",
+                "Metro Bank",
+                "Other",
+              ].map((bank) => (
+                <option key={bank} value={bank} />
+              ))}
+            </datalist>
+          </label>
+        </div>
+        <label>
+          Account holder
+          <input
+            value={holderName}
+            maxLength={120}
+            placeholder="Name as it appears at the bank"
+            onChange={(event) => setHolderName(event.target.value)}
+          />
+        </label>
+        <div className="finance-form-row">
+          <label>
+            Sort code
+            <input
+              value={sortCode}
+              inputMode="numeric"
+              maxLength={8}
+              placeholder="00-00-00"
+              onChange={(event) =>
+                setSortCode(formatSortCode(event.target.value))
+              }
+            />
+          </label>
+          <label>
+            Account number
+            <input
+              value={accountNumber}
+              inputMode="numeric"
+              maxLength={8}
+              placeholder={
+                account?.account_last4
+                  ? `•••• ${account.account_last4} (leave blank to keep)`
+                  : "8 digits"
+              }
+              onChange={(event) =>
+                setAccountNumber(event.target.value.replace(/\D/g, ""))
+              }
             />
           </label>
         </div>
         <div className="finance-form-row">
-          <label>
-            Masked account
-            <input
-              value={masked}
-              maxLength={80}
-              placeholder="•••• 4242"
-              onChange={(event) => setMasked(event.target.value)}
-            />
-          </label>
           <label>
             Type
             <select
@@ -656,19 +858,46 @@ function AccountDialog({
                 setKind(event.target.value as Account["kind"])
               }
             >
-              <option value="current">Current</option>
-              <option value="savings">Savings</option>
-              <option value="credit">Credit</option>
+              <option value="current">Current account</option>
+              <option value="savings">Savings account</option>
+              <option value="credit">Credit card</option>
+            </select>
+          </label>
+          <label>
+            Currency
+            <select
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value)}
+            >
+              <option value="GBP">GBP</option>
+              <option value="EUR">EUR</option>
+              <option value="USD">USD</option>
             </select>
           </label>
         </div>
+        <label>
+          IBAN last four <span className="finance-optional">(optional)</span>
+          <input
+            value={ibanLast4}
+            maxLength={4}
+            placeholder="1234"
+            onChange={(event) =>
+              setIbanLast4(event.target.value.replace(/\D/g, ""))
+            }
+          />
+        </label>
+        <p className="finance-note">
+          Read-only details. Personal HQ never asks for online banking
+          credentials, PINs or passwords. Only the last four account digits are
+          stored.
+        </p>
         {error ? <p role="alert">{error}</p> : null}
         <div className="finance-form-actions">
           <button type="button" onClick={onClose} disabled={busy}>
             Cancel
           </button>
           <button type="submit" className="primary" disabled={busy}>
-            {busy ? "Saving…" : "Add account"}
+            {busy ? "Saving…" : account ? "Save account" : "Add account"}
           </button>
         </div>
       </form>
@@ -689,12 +918,46 @@ function ImportDialog({
   const [text, setText] = useState("");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [fileName, setFileName] = useState("");
+  const [mapping, setMapping] = useState<HeaderMapping>({});
   const [error, setError] = useState("");
+  const [aiError, setAiError] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   function preview() {
-    const result = parseStatementCsv(text);
+    const result = parseStatementCsv(text, mapping);
     setRows(result.rows);
     setError(result.error);
+  }
+  async function mapWithAi() {
+    const headers = csvHeaderNames(text);
+    if (!headers.length) {
+      setAiError("Add a header row first.");
+      return;
+    }
+    setAiBusy(true);
+    setAiError("");
+    try {
+      const response = await fetch("/api/finance/transactions/import/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-HQ-Request": "1",
+        },
+        body: JSON.stringify({ headers }),
+      });
+      if (!response.ok) throw new Error();
+      const result = (await response.json()) as HeaderMapping;
+      setMapping(result);
+      const parsed = parseStatementCsv(text, result);
+      setRows(parsed.rows);
+      setError(parsed.error);
+    } catch {
+      setAiError(
+        "AI header mapping is unavailable. Rename the CSV headers or use Preview.",
+      );
+    } finally {
+      setAiBusy(false);
+    }
   }
   async function importNow() {
     if (!rows.length || !accountId) return;
@@ -768,8 +1031,10 @@ function ImportDialog({
                 if (!file) return;
                 setFileName(file.name);
                 setText(await file.text());
+                setMapping({});
                 setRows([]);
                 setError("");
+                setAiError("");
               }}
             />
           </label>
@@ -777,13 +1042,26 @@ function ImportDialog({
             Or paste the statement
             <textarea
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => {
+                setText(event.target.value);
+                setMapping({});
+                setRows([]);
+                setError("");
+                setAiError("");
+              }}
               placeholder="date,description,amount,currency,kind,status,category"
             />
           </label>
           <div className="import-actions">
             <button type="button" onClick={preview} disabled={!text.trim()}>
               Preview
+            </button>
+            <button
+              type="button"
+              onClick={() => void mapWithAi()}
+              disabled={aiBusy || !text.trim()}
+            >
+              {aiBusy ? "Mapping…" : "Map headers with AI"}
             </button>
             <button
               type="button"
@@ -794,6 +1072,15 @@ function ImportDialog({
               {busy ? "Importing…" : `Import ${rows.length || ""}`}
             </button>
           </div>
+          <p className="finance-note">
+            AI mapping sends column names only, never transaction rows. Account
+            numbers, sort codes, card numbers, IBANs and addresses are ignored.
+          </p>
+          {aiError ? (
+            <p className="finance-note" role="alert">
+              {aiError}
+            </p>
+          ) : null}
           {error ? <p role="alert">{error}</p> : null}
           {rows.length ? (
             <div className="import-preview">
@@ -848,8 +1135,11 @@ export function FinancePage({
   const [entryOpen, setEntryOpen] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [goalOpen, setGoalOpen] = useState<{ goal?: Goal } | null>(null);
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountDialog, setAccountDialog] = useState<{
+    account?: Account;
+  } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [accountFilter, setAccountFilter] = useState("all");
   const [confirming, setConfirming] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -857,11 +1147,10 @@ export function FinancePage({
 
   const { overview: fetchedOverview, error: overviewError } =
     useFinanceOverview(month, nonce);
-  const {
-    rows: ledgerRows,
-    total,
-    error: ledgerError,
-  } = useFinanceLedger(month, nonce);
+  const { rows: ledgerRows, error: ledgerError } = useFinanceLedger(
+    month,
+    nonce,
+  );
 
   const overview =
     fetchedOverview ?? (data?.overview.month === month ? data.overview : null);
@@ -869,6 +1158,16 @@ export function FinancePage({
   const goals = data?.goals ?? [];
   const transactions =
     ledgerRows ?? (data?.overview.month === month ? data.transactions : []);
+  const scopedTransactions =
+    accountFilter === "all"
+      ? transactions
+      : accountFilter === "manual"
+        ? transactions.filter((transaction) => transaction.source === "manual")
+        : transactions.filter(
+            (transaction) => transaction.account_id === accountFilter,
+          );
+  const scoped = transactionTotals(scopedTransactions);
+  const scopedView = accountFilter !== "all";
   const budgets = [...(overview?.budgets ?? [])].sort(
     (a, b) =>
       a.remaining_minor - b.remaining_minor ||
@@ -877,7 +1176,7 @@ export function FinancePage({
   const totals = overview?.totals;
   const term = query.trim().toLowerCase();
   const matches = term
-    ? transactions.filter((transaction) =>
+    ? scopedTransactions.filter((transaction) =>
         [
           transaction.merchant,
           transaction.category,
@@ -892,7 +1191,7 @@ export function FinancePage({
           .includes(term),
       )
     : transactions;
-  const uncategorised = transactions.filter(
+  const uncategorised = scopedTransactions.filter(
     (transaction) =>
       transaction.source === "bank" &&
       !transaction.category &&
@@ -990,23 +1289,43 @@ export function FinancePage({
         </label>
         <div>
           <small>Income</small>
-          <b>{totals?.income ?? money(0)}</b>
+          <b>
+            {scopedView
+              ? minorMoney(scoped.income)
+              : (totals?.income ?? money(0))}
+          </b>
         </div>
         <div>
           <small>Net spend</small>
-          <b>{totals?.spend ?? money(0)}</b>
+          <b>
+            {scopedView
+              ? minorMoney(scoped.spend)
+              : (totals?.spend ?? money(0))}
+          </b>
         </div>
         <div>
           <small>Saved</small>
-          <b>{totals?.savings ?? money(0)}</b>
+          <b>
+            {scopedView
+              ? minorMoney(scoped.savings)
+              : (totals?.savings ?? money(0))}
+          </b>
         </div>
         <div>
           <small>Pending</small>
-          <b>{totals?.pending ?? money(0)}</b>
+          <b>
+            {scopedView
+              ? minorMoney(scoped.pending)
+              : (totals?.pending ?? money(0))}
+          </b>
         </div>
         <div>
-          <small>After pending</small>
-          <b>{totals?.after_pending ?? money(0)}</b>
+          <small>{scopedView ? "Cash flow" : "After pending"}</small>
+          <b>
+            {scopedView
+              ? minorMoney(scoped.cash)
+              : (totals?.after_pending ?? money(0))}
+          </b>
         </div>
       </div>
 
@@ -1021,15 +1340,32 @@ export function FinancePage({
           <b>£{totals?.unbudgeted ?? "0.00"}</b> unbudgeted
         </span>
         <span>
-          {overview?.connected
-            ? overview.stale
-              ? "Bank data is stale"
-              : "Bank data is current"
-            : "Manual entries only"}
+          {scopedView
+            ? "Account view · budgets stay across all accounts"
+            : overview?.connected
+              ? overview.stale
+                ? "Bank data is stale"
+                : "Bank data is current"
+              : "Manual entries only"}
         </span>
       </div>
 
       <div className="finance-toolbar">
+        <label className="finance-account-filter">
+          <span>Account</span>
+          <select
+            value={accountFilter}
+            onChange={(event) => setAccountFilter(event.target.value)}
+          >
+            <option value="all">All accounts</option>
+            <option value="manual">Manual entries</option>
+            {accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.nickname || account.bank_name || "Account"}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="notes-search">
           <Search aria-hidden="true" />
           <input
@@ -1040,7 +1376,9 @@ export function FinancePage({
           />
         </div>
         <span className="notes-count">
-          {term ? `${matches.length} of ${total}` : `${total} transactions`}
+          {term
+            ? `${matches.length} of ${scopedTransactions.length}`
+            : `${scopedTransactions.length} transactions`}
         </span>
       </div>
 
@@ -1166,7 +1504,7 @@ export function FinancePage({
               <button
                 type="button"
                 className="secondary"
-                onClick={() => setAccountOpen(true)}
+                onClick={() => setAccountDialog({})}
               >
                 <Landmark aria-hidden="true" /> Add account
               </button>
@@ -1187,12 +1525,29 @@ export function FinancePage({
                     <div>
                       <b>{account.nickname || account.bank_name}</b>
                       <small>
-                        {[account.bank_name, account.masked_id, account.kind]
+                        {[
+                          account.bank_name,
+                          account.sort_code
+                            ? `sort ${formatSortCode(account.sort_code)}`
+                            : "",
+                          account.account_last4
+                            ? `•••• ${account.account_last4}`
+                            : "",
+                          account.kind,
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </small>
                     </div>
                     <span>{account.currency}</span>
+                    <button
+                      type="button"
+                      className="finance-account-edit"
+                      aria-label={`Edit ${account.nickname || account.bank_name}`}
+                      onClick={() => setAccountDialog({ account })}
+                    >
+                      <Pencil aria-hidden="true" />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -1458,9 +1813,10 @@ export function FinancePage({
           onSaved={refresh}
         />
       ) : null}
-      {accountOpen ? (
+      {accountDialog ? (
         <AccountDialog
-          onClose={() => setAccountOpen(false)}
+          account={accountDialog.account}
+          onClose={() => setAccountDialog(null)}
           onSaved={refresh}
         />
       ) : null}

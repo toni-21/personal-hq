@@ -13,6 +13,7 @@ import {
   isoWeek,
   localToday,
   momentum,
+  monthCalendar,
   recent,
   relativeDay,
 } from "./overview-helpers.mjs";
@@ -99,6 +100,7 @@ export function Overview({
   const weekly = commitments(items);
   const recentItems = recent(items, 3);
   const days = momentum(items, timezone, today);
+  const calendar = monthCalendar(items, timezone, today);
   const completed = days.reduce((sum, day) => sum + day.count, 0);
   const best = days.reduce(
     (top, day) => (day.count > top.count ? day : top),
@@ -390,6 +392,39 @@ export function Overview({
               </button>
             </div>
           )}
+        </section>
+
+        <section className="ov-panel ov-calendar" aria-labelledby="ov-month">
+          <header className="ov-panel-head">
+            <h2 id="ov-month">Month</h2>
+            <span>{calendar.label}</span>
+          </header>
+          <div className="ov-calendar-weekdays" aria-hidden="true">
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+              <span key={day}>{day.slice(0, 1)}</span>
+            ))}
+          </div>
+          <div className="ov-calendar-grid">
+            {calendar.weeks.flat().map((day) => (
+              <div
+                key={day.day}
+                className={[
+                  "ov-cal-day",
+                  day.inMonth ? "" : "out",
+                  day.today ? "today" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                title={`${day.label} ${calendar.label}${day.due ? ` · ${day.due} due` : ""}${day.completed ? ` · ${day.completed} completed` : ""}`}
+              >
+                <b>{day.label}</b>
+                <span className="ov-cal-dots" aria-hidden="true">
+                  {day.due ? <i className="due" /> : null}
+                  {day.completed ? <i className="done" /> : null}
+                </span>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
     </>

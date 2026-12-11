@@ -76,12 +76,26 @@ export function ReportsPage({
   focusId?: string | null;
 }) {
   const [query, setQuery] = useState("");
+  const [month, setMonth] = useState("");
+  const [copied, setCopied] = useState(false);
   const [n8nUrl, setN8nUrl] = useState("http://127.0.0.1:5678");
   const [selected, setSelected] = useState<string | null>(focusId ?? null);
   const [busy, setBusy] = useState("");
   const [actionError, setActionError] = useState("");
   const rows = reports ?? [];
-  const matches = filterReports(rows, query);
+  const months = Array.from(
+    new Set(
+      rows.map((report) =>
+        (report.period_start ?? reportDate(report)).slice(0, 7),
+      ),
+    ),
+  ).sort((a, b) => b.localeCompare(a));
+  const dated = month
+    ? rows.filter((report) =>
+        (report.period_start ?? reportDate(report)).startsWith(month),
+      )
+    : rows;
+  const matches = filterReports(dated, query);
   const detail =
     rows.find((report) => report.id === selected) ?? rows[0] ?? null;
 
@@ -218,6 +232,25 @@ export function ReportsPage({
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
+        <label className="reports-month">
+          <span>Month</span>
+          <select
+            value={month}
+            aria-label="Filter reports by month"
+            onChange={(event) => setMonth(event.target.value)}
+          >
+            <option value="">All months</option>
+            {months.map((value) => (
+              <option key={value} value={value}>
+                {new Intl.DateTimeFormat("en-GB", {
+                  month: "long",
+                  year: "numeric",
+                  timeZone: "UTC",
+                }).format(new Date(`${value}-01T12:00:00Z`))}
+              </option>
+            ))}
+          </select>
+        </label>
         <span className="notes-count">
           {matches.length} of {rows.length}
         </span>
@@ -239,7 +272,21 @@ export function ReportsPage({
             Try again
           </button>
         </section>
-      ) : matches.length ? (
+      ) : !matches.length ? (
+        <section className="empty memory-state">
+          <h2>No reports in this view</h2>
+          <p>
+            {month
+              ? "No report was generated for that month."
+              : "Try a different search."}
+          </p>
+          {month ? (
+            <button type="button" onClick={() => setMonth("")}>
+              Show all reports
+            </button>
+          ) : null}
+        </section>
+      ) : (
         <div className="reports-layout">
           <ul className="reports-list">
             {matches.map((report) => (
@@ -251,7 +298,10 @@ export function ReportsPage({
                       ? "reports-row active"
                       : "reports-row"
                   }
-                  onClick={() => setSelected(report.id)}
+                  onClick={() => {
+                    setSelected(report.id);
+                    setCopied(false);
+                  }}
                 >
                   <FileText aria-hidden="true" />
                   <span>
@@ -275,13 +325,27 @@ export function ReportsPage({
               <header>
                 <p className="eyebrow">{reportKindLabel(detail.kind)}</p>
                 <h2>{detail.title}</h2>
-                <small>
-                  {reportDate(detail)}
-                  {detail.kind === "weekly" && detail.period_start
-                    ? ` · ${detail.period_start} → ${detail.period_end ?? detail.period_start}`
-                    : ""}
-                  {detail.cost_usd ? ` · $${detail.cost_usd.toFixed(5)}` : ""}
-                </small>
+                <div className="reports-detail-meta">
+                  <small>
+                    {reportDate(detail)}
+                    {detail.kind === "weekly" && detail.period_start
+                      ? ` · ${detail.period_start} → ${detail.period_end ?? detail.period_start}`
+                      : ""}
+                    {detail.cost_usd ? ` · $${detail.cost_usd.toFixed(5)}` : ""}
+                  </small>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(`${detail.title}\n\n${detail.body}`)
+                        .then(() => setCopied(true))
+                        .catch(() => setCopied(false));
+                    }}
+                  >
+                    {copied ? "Copied" : "Copy Markdown"}
+                  </button>
+                </div>
               </header>
               {detail.summary ? (
                 <p className="reports-summary">{detail.summary}</p>
@@ -315,15 +379,6 @@ export function ReportsPage({
             </article>
           ) : null}
         </div>
-      ) : (
-        <section className="empty memory-state">
-          <h2>{query ? "No matching reports" : "No reports yet"}</h2>
-          <p>
-            {query
-              ? "Try a different word."
-              : "Generate a daily briefing or weekly review to get started."}
-          </p>
-        </section>
       )}
 
       {actionError ? <p role="alert">{actionError}</p> : null}

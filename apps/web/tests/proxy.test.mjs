@@ -696,6 +696,11 @@ test("finance forwards the ledger routes and rejects unknown paths", async () =>
     ["GET", "transactions", "/api/finance/transactions"],
     ["POST", "transactions/import", "/api/finance/transactions/import"],
     [
+      "POST",
+      "transactions/import/analyze",
+      "/api/finance/transactions/import/analyze",
+    ],
+    [
       "PATCH",
       `transactions/${first}/annotations`,
       `/api/finance/transactions/${first}/annotations`,

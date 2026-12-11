@@ -15,7 +15,7 @@ Release 1 adds the owner account and preferences, flat Endeavour containers with
 - **Automation.** A local n8n service runs daily briefing, weekly review, commitment reminders and failure workflows against the owner-scoped automation API.
 - **Notes as knowledge.** Notes carries learning and research tags, freeform tags and Endeavour links, with filters for Learning, Research and Endeavour.
 - **Finance.** A bank-ready ledger with manual entries, accounts, CSV statement import, pending/refund-aware budgets, category review and savings goals. Live Enable Banking consent is not enabled yet.
-- **Life & Travel.** Trips with destination, dates, status and notes.
+- **Life & Travel.** Trips and social plans with destination, dates, travellers, visa state, document checklists and day-by-day itineraries.
 - **Installable app.** Personal HQ is a standalone PWA with its own Dock icon, service-worker shell and offline page.
 - **Telegram.** When configured, the bot provides the Personal HQ assistant and end-of-week commitment reminders; setup is documented in operations.
 - **Strict commitments.** A weekly target is required. Check-ins are today-only in the profile time zone; a missed Monday–Sunday week resets the streak. Paused commitments do not accept check-ins.
@@ -25,7 +25,7 @@ Release 1 adds the owner account and preferences, flat Endeavour containers with
 
 ## Verification
 
-- `make check`: API formatting, linting, strict typing and 122 tests; web formatting, typing and 78 tests; launcher, mode and n8n script tests.
+- `make check`: API formatting, linting, strict typing and 125 tests; web formatting, typing and 78 tests; launcher, mode and n8n script tests.
 - `make test-db`: migration 0014 round trip, role isolation, persistence and both restores.
 - `npm run build`: production Next.js build.
 - Browser proof on a disposable stack: setup, preferences, persistence across restarts, Endeavour creation, goal/task hierarchy, item move, commitment check-in, archive/restore, note creation from an item, parent grouping, editing, parent-chip navigation, ⌘K note search and Obsidian links, Memory page and unavailable state, Reports page and daily briefing, Notes filters, Finance, Life & Travel, PWA manifest/service worker, session renewal, logout, expiry and log redaction.

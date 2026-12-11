@@ -254,7 +254,7 @@ async function main() {
 		await itemDialog.getByRole("button", { name: "Add item", exact: true }).click();
 		await page.waitForTimeout(900);
 		await openNode("Gym");
-		await page.getByRole("button", { name: "Check in to Gym" }).click();
+		await page.getByRole("button", { name: "Check in today for Gym" }).click();
 		await page
 			.getByRole("button", { name: "Undo today's check-in for Gym" })
 			.waitFor();

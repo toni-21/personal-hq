@@ -31,6 +31,10 @@ export type Account = {
   bank_name: string;
   nickname: string;
   masked_id: string;
+  holder_name: string;
+  sort_code: string;
+  account_last4: string;
+  iban_last4: string;
   currency: string;
   kind: "current" | "savings" | "credit";
   active: boolean;

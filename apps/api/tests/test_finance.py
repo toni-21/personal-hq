@@ -329,3 +329,76 @@ def test_manual_and_bank_rows_combine(monkeypatch: pytest.MonkeyPatch) -> None:
         ledger = c.get("/api/finance/transactions?month=2026-12").json()
         assert ledger["total"] == 2
         assert {entry["source"] for entry in ledger["rows"]} == {"manual", "bank"}
+
+
+def test_account_details_are_masked_and_editable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HQ_WEB_PORT", "3000")
+    db, token = build()
+    with patch.object(database, "engine", return_value=db):
+        c = client(db, token)
+        created = c.post(
+            "/api/finance/accounts",
+            headers=write,
+            json={
+                "bank_name": "Lloyds",
+                "nickname": "Lloyds current",
+                "holder_name": "Toni Example",
+                "sort_code": "12-34-56",
+                "account_number": "12345678",
+                "currency": "GBP",
+                "kind": "current",
+            },
+        )
+        assert created.status_code == 201, created.text
+        account = created.json()
+        assert account["sort_code"] == "123456"
+        assert account["account_last4"] == "5678"
+        assert account["masked_id"] == "•••• 5678"
+        assert account["holder_name"] == "Toni Example"
+
+        updated = c.patch(
+            f"/api/finance/accounts/{account['id']}",
+            headers=write,
+            json={"nickname": "Lloyds joint", "account_number": "87654321"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["nickname"] == "Lloyds joint"
+        assert updated.json()["account_last4"] == "4321"
+
+
+def test_ai_header_mapping_only_sends_headers(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HQ_WEB_PORT", "3000")
+    db, token = build()
+    with patch.object(database, "engine", return_value=db):
+        c = client(db, token)
+        with patch("app.finance._openrouter") as openrouter:
+            openrouter.return_value = {
+                "choices": [
+                    {"message": {"content": '{"date":"Booked","amount":"Value"}'}}
+                ]
+            }
+            response = c.post(
+                "/api/finance/transactions/import/analyze",
+                headers=write,
+                json={"headers": ["Booked", "Value", "Account number"]},
+            )
+            assert response.status_code == 200, response.text
+            assert response.json()["date"] == "Booked"
+            assert response.json()["amount"] == "Value"
+            payload = openrouter.call_args.args[0]
+            body = payload["messages"][1]["content"]
+            assert "Booked" in body
+            assert "Tesco" not in body
+            assert "account number" not in body.lower()
+
+        with patch("app.finance._openrouter", side_effect=RuntimeError()):
+            assert (
+                c.post(
+                    "/api/finance/transactions/import/analyze",
+                    headers=write,
+                    json={"headers": ["Booked", "Value"]},
+                ).status_code
+                == 503
+            )

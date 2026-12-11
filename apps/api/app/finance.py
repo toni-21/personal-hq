@@ -1,5 +1,6 @@
 """Finance entries, budgets and savings goals."""
 
+import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Literal
@@ -19,6 +20,7 @@ from app.finance_models import (
     finance_goals,
 )
 from app.owner import OWNER_ID
+from app.reports import _openrouter
 
 EntryKind = Literal["income", "expense", "saving"]
 
@@ -64,12 +66,20 @@ def _goal(row: Any) -> dict[str, Any]:
     }
 
 
+def _digits(value: str | None) -> str:
+    return "".join(character for character in (value or "") if character.isdigit())
+
+
 def _account(row: Any) -> dict[str, Any]:
     return {
         "id": str(row["id"]),
         "bank_name": row["bank_name"],
         "nickname": row["nickname"],
         "masked_id": row["masked_id"],
+        "holder_name": row["holder_name"],
+        "sort_code": row["sort_code"],
+        "account_last4": row["account_last4"],
+        "iban_last4": row["iban_last4"],
         "currency": row["currency"],
         "kind": row["kind"],
         "active": bool(row["active"]),
@@ -159,6 +169,10 @@ class AccountCreate(BaseModel):
     bank_name: str = Field(default="", max_length=80)
     nickname: str = Field(min_length=1, max_length=80)
     masked_id: str = Field(default="", max_length=80)
+    holder_name: str = Field(default="", max_length=120)
+    sort_code: str = Field(default="", max_length=8)
+    account_number: str = Field(default="", max_length=8)
+    iban_last4: str = Field(default="", max_length=4)
     currency: str = Field(default="GBP", min_length=3, max_length=3)
     kind: Literal["current", "savings", "credit"] = "current"
 
@@ -167,6 +181,10 @@ class AccountEdit(BaseModel):
     bank_name: str | None = Field(default=None, max_length=80)
     nickname: str | None = Field(default=None, min_length=1, max_length=80)
     masked_id: str | None = Field(default=None, max_length=80)
+    holder_name: str | None = Field(default=None, max_length=120)
+    sort_code: str | None = Field(default=None, max_length=8)
+    account_number: str | None = Field(default=None, max_length=8)
+    iban_last4: str | None = Field(default=None, max_length=4)
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     kind: Literal["current", "savings", "credit"] | None = None
     active: bool | None = None
@@ -200,6 +218,16 @@ class ImportRequest(BaseModel):
     account_id: UUID
     source: Literal["enable_banking", "csv", "manual"] = "csv"
     rows: list[ImportRow] = Field(min_length=1, max_length=1000)
+
+
+class AnalyzeRequest(BaseModel):
+    headers: list[str] = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def safe_headers(self) -> "AnalyzeRequest":
+        if any(len(header) > 80 for header in self.headers):
+            raise ValueError("A header is too long.")
+        return self
 
 
 class AnnotationEdit(BaseModel):
@@ -329,6 +357,8 @@ def read_accounts(request: Request) -> list[dict[str, Any]]:
 def create_account(request: Request, data: AccountCreate) -> dict[str, Any]:
     _require(request)
     with database.engine().begin() as conn:
+        last4 = _digits(data.account_number)[-4:]
+        masked = data.masked_id.strip() or (f"•••• {last4}" if last4 else "")
         row = (
             conn.execute(
                 finance_accounts.insert()
@@ -336,7 +366,11 @@ def create_account(request: Request, data: AccountCreate) -> dict[str, Any]:
                     user_id=OWNER_ID,
                     bank_name=data.bank_name.strip(),
                     nickname=data.nickname.strip(),
-                    masked_id=data.masked_id.strip(),
+                    masked_id=masked,
+                    holder_name=data.holder_name.strip(),
+                    sort_code=_digits(data.sort_code),
+                    account_last4=last4,
+                    iban_last4=_digits(data.iban_last4)[-4:],
                     currency=data.currency.upper(),
                     kind=data.kind,
                 )
@@ -354,8 +388,18 @@ def update_account(
 ) -> dict[str, Any]:
     _require(request)
     changes = data.model_dump(exclude_unset=True)
+    account_number = changes.pop("account_number", None)
     if isinstance(changes.get("currency"), str):
         changes["currency"] = changes["currency"].upper()
+    if isinstance(changes.get("sort_code"), str):
+        changes["sort_code"] = _digits(changes["sort_code"])
+    if isinstance(changes.get("iban_last4"), str):
+        changes["iban_last4"] = _digits(changes["iban_last4"])[-4:]
+    if account_number is not None:
+        last4 = _digits(account_number)[-4:]
+        changes["account_last4"] = last4
+        if last4:
+            changes["masked_id"] = f"•••• {last4}"
     with database.engine().begin() as conn:
         row = (
             conn.execute(
@@ -388,6 +432,98 @@ def import_transactions(request: Request, data: ImportRequest) -> dict[str, int]
             )
         except ValueError:
             raise HTTPException(404, "Finance account not found.") from None
+
+
+@router.post("/transactions/import/analyze")
+def analyze_statement_headers(
+    request: Request, data: AnalyzeRequest
+) -> dict[str, str | None]:
+    """Map unfamiliar CSV headers without sending any row values to a model."""
+    _require(request)
+    blocked = (
+        "account",
+        "sort",
+        "card",
+        "iban",
+        "address",
+        "postcode",
+        "balance",
+        "phone",
+        "email",
+    )
+    headers = [
+        header
+        for header in data.headers
+        if not any(term in header.lower() for term in blocked)
+    ]
+    if not headers:
+        raise HTTPException(422, "No safe headers to map.")
+    try:
+        response = _openrouter(
+            {
+                "model": "deepseek/deepseek-v4.1-flash",
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Map CSV header names to Personal HQ finance fields. "
+                            "Return JSON only. Keys: provider_id, date, description, "
+                            "merchant, amount, gbp_amount, currency, kind, status, "
+                            "category. Values must be one of the supplied header "
+                            "names or null. Never invent a header or a row value. "
+                            "Do not map account numbers, sort codes, card numbers, "
+                            "IBANs, addresses or balances."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": json.dumps({"headers": headers}),
+                    },
+                ],
+                "max_tokens": 300,
+                "temperature": 0,
+            },
+            timeout=12,
+        )
+    except (RuntimeError, ValueError, TypeError):
+        raise HTTPException(503, "AI header mapping is not configured.") from None
+    message = response.get("choices", [{}])[0].get("message", {})
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, str):
+        raise HTTPException(503, "AI header mapping returned no answer.")
+    clean = (
+        content.strip()
+        .removeprefix("```json")
+        .removeprefix("```")
+        .removesuffix("```")
+        .strip()
+    )
+    try:
+        mapping = json.loads(clean)
+    except ValueError:
+        raise HTTPException(
+            503, "AI header mapping returned an invalid answer."
+        ) from None
+    if not isinstance(mapping, dict):
+        raise HTTPException(503, "AI header mapping returned an invalid answer.")
+    allowed = {
+        "provider_id",
+        "date",
+        "description",
+        "merchant",
+        "amount",
+        "gbp_amount",
+        "currency",
+        "kind",
+        "status",
+        "category",
+    }
+    supplied = set(headers)
+    return {
+        key: value if isinstance(value, str) and value in supplied else None
+        for key, value in mapping.items()
+        if key in allowed
+    } | {key: None for key in allowed if key not in mapping}
 
 
 @router.patch("/transactions/{transaction_id}/annotations")

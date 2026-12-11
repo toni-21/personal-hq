@@ -154,6 +154,7 @@ local categories, notes and exclusions on re-import. See
 | `GET` | `/api/finance/overview?month=` | Ledger and budget calculation |
 | `GET` | `/api/finance/transactions?month=&limit=&offset=` | Combined ledger |
 | `POST` | `/api/finance/transactions/import` | Idempotent statement import |
+| `POST` | `/api/finance/transactions/import/analyze` | AI maps header names only |
 | `PATCH` | `/api/finance/transactions/{id}/annotations` | Category, note, exclusion |
 | `GET` | `/api/finance/connections` | Bank connection status |
 | `POST/PATCH/DELETE` | `/api/finance/goals[/{id}]` | Savings goals |

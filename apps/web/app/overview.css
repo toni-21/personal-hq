@@ -675,3 +675,92 @@
     grid-column: span 1;
   }
 }
+
+/* Month calendar */
+.ov-calendar {
+  grid-column: 1 / -1;
+}
+
+.ov-calendar-weekdays,
+.ov-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ov-calendar-weekdays {
+  margin-bottom: 4px;
+  color: var(--faint);
+  font-family: var(--font-geist-mono), var(--font-mono-fallback);
+  font-size: 9px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.ov-cal-day {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+
+.ov-cal-day.out {
+  background: transparent;
+  border-color: transparent;
+}
+
+.ov-cal-day.out b {
+  color: var(--faint);
+}
+
+.ov-cal-day.today {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ov-cal-day b {
+  color: var(--muted);
+  font-family: var(--font-geist-mono), var(--font-mono-fallback);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.ov-cal-day.today b {
+  color: var(--text);
+}
+
+.ov-cal-dots {
+  display: flex;
+  gap: 3px;
+  padding-top: 2px;
+}
+
+.ov-cal-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+
+.ov-cal-dots .due {
+  background: var(--accent);
+}
+
+.ov-cal-dots .done {
+  background: var(--green);
+}
+
+@container (max-width: 700px) {
+  .ov-calendar {
+    grid-column: span 1;
+  }
+
+  .ov-cal-day {
+    min-height: 32px;
+    padding: 4px;
+  }
+}

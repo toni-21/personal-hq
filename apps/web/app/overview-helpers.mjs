@@ -232,3 +232,65 @@ export function relativeDay(value, timezone, today) {
     timeZone: timezone,
   }).format(new Date(value));
 }
+
+/**
+ * A six-week month grid in the owner's local day, with open due tasks and
+ * completed tasks counted for each date.
+ * @param {Node[]} items
+ * @param {string} timezone
+ * @param {string} today
+ */
+export function monthCalendar(items, timezone, today) {
+  const current = new Date(`${today}T00:00:00Z`);
+  const year = current.getUTCFullYear();
+  const month = current.getUTCMonth();
+  const first = new Date(Date.UTC(year, month, 1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const start = new Date(first);
+  start.setUTCDate(1 - offset);
+  const weeks = [];
+  for (let week = 0; week < 6; week += 1) {
+    const days = [];
+    for (let day = 0; day < 7; day += 1) {
+      const value = new Date(start);
+      value.setUTCDate(start.getUTCDate() + week * 7 + day);
+      const key = value.toISOString().slice(0, 10);
+      const inMonth = value.getUTCMonth() === month;
+      const due = items.filter(
+        (item) =>
+          !item.archived &&
+          item.kind === "task" &&
+          item.status !== "done" &&
+          item.due_at &&
+          inMonth &&
+          dayOf(item.due_at, timezone) === key,
+      ).length;
+      const completed = items.filter(
+        (item) =>
+          !item.archived &&
+          item.kind === "task" &&
+          item.completed_at &&
+          inMonth &&
+          dayOf(item.completed_at, timezone) === key,
+      ).length;
+      days.push({
+        day: key,
+        label: value.getUTCDate(),
+        inMonth,
+        today: key === today,
+        due,
+        completed,
+      });
+    }
+    weeks.push(days);
+  }
+  return {
+    month: `${year}-${String(month + 1).padStart(2, "0")}`,
+    label: new Intl.DateTimeFormat("en-GB", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(first),
+    weeks,
+  };
+}

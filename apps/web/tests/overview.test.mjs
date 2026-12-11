@@ -9,6 +9,7 @@ import {
   isoWeek,
   localToday,
   momentum,
+  monthCalendar,
   nextTask,
   recent,
   relativeDay,
@@ -171,4 +172,14 @@ test("relative labels stay in the owner's day", () => {
     relativeDay("2026-12-04T09:00:00Z", london, today),
     "3 days ago",
   );
+});
+
+test("month calendar counts due and completed tasks in the local month", () => {
+  const calendar = monthCalendar(items, london, today);
+  assert.equal(calendar.label, "December 2026");
+  assert.equal(calendar.weeks.length, 6);
+  const days = calendar.weeks.flat();
+  assert.equal(days.find((day) => day.day === "2026-12-06")?.due, 1);
+  assert.equal(days.find((day) => day.day === "2026-12-06")?.completed, 1);
+  assert.equal(days.find((day) => day.day === "2026-12-07")?.today, true);
 });
