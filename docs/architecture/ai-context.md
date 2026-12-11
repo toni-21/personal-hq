@@ -30,6 +30,7 @@ larger prompt:
 Sources: [Hermes skills system](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills),
 [Hermes Agent](https://hermes-agent.nousresearch.com/),
 [hermes-agent-self-evolution](https://github.com/NousResearch/hermes-agent-self-evolution).
+The decision record is [006](../decisions/006-curated-ai-playbooks.md).
 
 ## What Personal HQ adopted
 
