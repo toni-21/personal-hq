@@ -1,4 +1,8 @@
+import email.message
+import io
 import secrets
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime, timedelta
 from typing import cast
 from unittest.mock import patch
@@ -213,3 +217,69 @@ def test_chat_executes_tool_calls(monkeypatch: pytest.MonkeyPatch) -> None:
     ):
         assert telegram._chat(123, "What is due?") == "Nothing due."
     execute.assert_called_once_with("due_tasks", {})
+
+
+def test_telegram_exposes_life_travel_and_read_only_finance() -> None:
+    names = {tool["function"]["name"] for tool in telegram.TOOLS}
+    assert {
+        "list_trips",
+        "create_trip",
+        "update_trip",
+        "get_finance_overview",
+        "search_finance_transactions",
+    } <= names
+    system = telegram._system()
+    assert "Life & Travel" in system
+    assert "read-only" in system
+
+
+def test_telegram_travel_and_finance_tools_call_the_live_api(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, str, dict[str, object] | None]] = []
+
+    def fake(
+        method: str, path: str, payload: dict[str, object] | None = None
+    ) -> dict[str, object]:
+        calls.append((method, path, payload))
+        return {}
+
+    monkeypatch.setattr(telegram, "_hq", fake)
+    telegram._execute("list_trips", {})
+    telegram._execute("create_trip", {"name": "Lisbon"})
+    telegram._execute("update_trip", {"trip_id": "trip-1", "name": "Lisbon 2"})
+    telegram._execute("get_finance_overview", {"month": "2026-02"})
+    telegram._execute(
+        "search_finance_transactions", {"query": "Tesco", "month": "2026-02"}
+    )
+    assert calls[0] == ("GET", "/api/ai/travel/trips", None)
+    assert calls[1] == ("POST", "/api/ai/travel/trips", {"name": "Lisbon"})
+    assert calls[2] == (
+        "PATCH",
+        "/api/ai/travel/trips/trip-1",
+        {"name": "Lisbon 2"},
+    )
+    assert calls[3] == ("GET", "/api/ai/finance/overview?month=2026-02", None)
+    assert calls[4][0] == "GET"
+    assert "query=Tesco" in calls[4][1]
+    assert "month=2026-02" in calls[4][1]
+
+
+def test_hq_keeps_the_field_validation_detail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = (
+        b'{"detail":"end_date: end_date must be on or after start_date.",'
+        b'"errors":[{"field":"end_date","message":"wrong order"}]}'
+    )
+    error = urllib.error.HTTPError(
+        "http://hq/api/ai/travel/trips",
+        422,
+        "Unprocessable Entity",
+        email.message.Message(),
+        io.BytesIO(body),
+    )
+    with patch.object(urllib.request, "urlopen", side_effect=error):
+        result = telegram._hq("POST", "/api/ai/travel/trips", {"name": "Trip"})
+    assert "end_date" in result["detail"]
+    assert result["errors"][0]["field"] == "end_date"

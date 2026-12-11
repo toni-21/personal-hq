@@ -116,7 +116,7 @@ The Reports header has an **n8n** link at `http://<current host>:5678`; it is al
 
 ### Telegram
 
-`HQ_TELEGRAM_BOT_TOKEN` and `HQ_TELEGRAM_CHAT_ID` enable the bot. Only that chat ID is accepted; other chats are ignored. Message the bot to talk to the Personal HQ assistant; it uses OpenRouter tool calling and can read/change Endeavours, items, commitments and notes, with conversation history stored in PostgreSQL. If OpenRouter is unreachable it replies that the assistant is unavailable.
+`HQ_TELEGRAM_BOT_TOKEN` and `HQ_TELEGRAM_CHAT_ID` enable the bot. Only that chat ID is accepted; other chats are ignored. Message the bot to talk to the Personal HQ assistant; it uses OpenRouter tool calling and live tools for Endeavours, items, commitments, notes, trips/social plans and read-only finance, with conversation history stored in PostgreSQL. Travel can be created or edited after confirmation; finance is read-only. If OpenRouter is unreachable it replies that the assistant is unavailable.
 
 To find the chat ID, message the bot and read `getUpdates` from the Bot API, or use a Telegram ID helper. The bot only accepts the configured owner chat ID. End-of-week reminders are sent by n8n calling the reminder endpoint; only active commitments below their weekly target are included. No Telegram message is sent when every commitment is met.
 

@@ -77,11 +77,14 @@ a deep model is not used for a calendar lookup.
 
 ### 4. Page-scoped tools
 
-The assistant now has page tools as well as records and playbooks. Finance is
-read-only (`get_finance_overview`, `search_finance_transactions`). Travel plans
-can be listed and, after confirmation, created or edited with documents and an
-itinerary. Reports can be listed and, after confirmation, generated. The
-assistant does not get budget, account, category or memory mutation tools.
+Both the Open WebUI tool and the Telegram bot expose live page tools as well as
+records and playbooks. Finance is read-only (`get_finance_overview`,
+`search_finance_transactions`). Travel plans can be listed and, after
+confirmation, created or edited with documents and an itinerary. Reports can be
+listed and, after confirmation, generated in Open WebUI. The assistant does not
+get budget, account, category or memory mutation tools. Validation failures
+return the exact field and reason, and both clients pass that detail back to the
+model.
 
 ### 5. Bounded service context
 

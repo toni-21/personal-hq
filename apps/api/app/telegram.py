@@ -194,6 +194,134 @@ TOOLS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_trips",
+            "description": "List live trips and social plans with dates, travellers, visa state, documents and itinerary. Use this for Life & Travel questions.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_trip",
+            "description": "Create a trip or social plan. Show the full plan and ask the owner before calling.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "kind": {"type": "string", "enum": ["trip", "social"]},
+                    "destination": {"type": "string"},
+                    "start_date": {"type": "string", "description": "YYYY-MM-DD"},
+                    "end_date": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD, on or after start_date",
+                    },
+                    "travelers": {"type": "string"},
+                    "visa_status": {
+                        "type": "string",
+                        "enum": [
+                            "not_needed",
+                            "not_started",
+                            "submitted",
+                            "approved",
+                        ],
+                    },
+                    "documents": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Document or task labels",
+                    },
+                    "itinerary": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "day": {"type": "string"},
+                                "title": {"type": "string"},
+                                "note": {"type": "string"},
+                            },
+                            "required": ["title"],
+                        },
+                    },
+                    "notes": {"type": "string"},
+                },
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_trip",
+            "description": "Edit a trip or social plan. Send only changed fields. Show the change and ask first.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "trip_id": {"type": "string"},
+                    "name": {"type": "string"},
+                    "kind": {"type": "string", "enum": ["trip", "social"]},
+                    "destination": {"type": "string"},
+                    "start_date": {"type": "string", "description": "YYYY-MM-DD"},
+                    "end_date": {"type": "string", "description": "YYYY-MM-DD"},
+                    "travelers": {"type": "string"},
+                    "visa_status": {
+                        "type": "string",
+                        "enum": [
+                            "not_needed",
+                            "not_started",
+                            "submitted",
+                            "approved",
+                        ],
+                    },
+                    "documents": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
+                    "itinerary": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "day": {"type": "string"},
+                                "title": {"type": "string"},
+                                "note": {"type": "string"},
+                            },
+                            "required": ["title"],
+                        },
+                    },
+                    "notes": {"type": "string"},
+                },
+                "required": ["trip_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_finance_overview",
+            "description": "Read live Finance totals and budgets for a month (YYYY-MM). Finance is read-only.",
+            "parameters": {
+                "type": "object",
+                "properties": {"month": {"type": "string"}},
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_finance_transactions",
+            "description": "Search live transactions for a month by merchant, category or reference. Finance is read-only.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "month": {"type": "string"},
+                },
+            },
+        },
+    },
 ]
 
 
@@ -254,7 +382,19 @@ def _hq(method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
             body = response.read()
             return json.loads(body) if body else None
     except urllib.error.HTTPError as exc:
-        return {"error": f"Personal HQ returned HTTP {exc.code}."}
+        result: dict[str, Any] = {"error": f"Personal HQ returned HTTP {exc.code}."}
+        try:
+            body = json.loads(exc.read().decode("utf-8", "replace"))
+        except (ValueError, OSError):
+            body = {}
+        if isinstance(body, dict):
+            detail = body.get("detail")
+            if isinstance(detail, str) and detail:
+                result["detail"] = detail
+            errors = body.get("errors")
+            if isinstance(errors, list):
+                result["errors"] = errors
+        return result
     except (urllib.error.URLError, OSError, ValueError) as exc:
         return {"error": f"Personal HQ is unavailable: {exc}"}
 
@@ -274,6 +414,29 @@ def _execute(name: str, arguments: dict[str, Any]) -> Any:
     if name == "search_notes":
         query = urllib.parse.urlencode({"q": arguments["query"]})
         return _hq("GET", f"/api/ai/notes?{query}")
+    if name == "list_trips":
+        return _hq("GET", "/api/ai/travel/trips")
+    if name == "create_trip":
+        return _hq("POST", "/api/ai/travel/trips", arguments)
+    if name == "update_trip":
+        trip_id = arguments.pop("trip_id")
+        return _hq("PATCH", f"/api/ai/travel/trips/{trip_id}", arguments)
+    if name == "get_finance_overview":
+        params = {
+            key: value
+            for key, value in {"month": arguments.get("month")}.items()
+            if value
+        }
+        query = f"?{urllib.parse.urlencode(params)}" if params else ""
+        return _hq("GET", f"/api/ai/finance/overview{query}")
+    if name == "search_finance_transactions":
+        params = {"query": str(arguments.get("query") or ""), "limit": 50}
+        if arguments.get("month"):
+            params["month"] = str(arguments["month"])
+        return _hq(
+            "GET",
+            "/api/ai/finance/transactions?" + urllib.parse.urlencode(params),
+        )
     if name == "create_item":
         return _hq("POST", "/api/ai/items", arguments)
     if name == "update_item":
@@ -311,9 +474,13 @@ def _system() -> str:
     return (
         "You are Personal HQ, the owner's private assistant. "
         f"Current UTC time: {now}. "
-        "Use the tools for live Endeavour, task, commitment and note data. "
-        "Never invent records. Ask before creating or changing structural data. "
-        "Keep replies concise and suited to Telegram."
+        "Personal HQ has Overview, Notes, Memory, Finance, Life & Travel, "
+        "Reports and Endeavours. Life & Travel holds trips and social plans "
+        "with travellers, visa state, documents and itineraries. Finance is a "
+        "live read-only ledger with budgets and transactions. "
+        "Use the tools for live Endeavour, task, commitment, note, trip and "
+        "finance data. Never invent records. Ask before creating or changing "
+        "plans or structural data. Keep replies concise and suited to Telegram."
     )
 
 
