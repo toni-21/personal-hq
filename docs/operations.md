@@ -58,7 +58,7 @@ Open WebUI runs at `http://127.0.0.1:3000` and is embedded in the app's right-ha
 
 `infra/scripts/export-knowledge.py` writes `knowledge/hq/tree.md`, `tasks.md`, `commitments.md` and weekly reviews under `knowledge/hq/weeks/`. Current snapshots are overwritten; weekly reviews are pruned after 52 weeks. `knowledge/` is gitignored and contains private data.
 
-`infra/scripts/sync-knowledge.py` updates the **Personal HQ** knowledge base in Open WebUI by filename, reuses the existing file id, and removes files that no longer exist locally. It needs `OPEN_WEBUI_API_KEY` in `.env`. The LaunchAgent runs `infra/scripts/update-knowledge.sh` daily at 03:45; the log is `backups/knowledge.log`. The live AI tools are authoritative if the export, sync, or Open WebUI is unavailable.
+`infra/scripts/sync-knowledge.py` updates the **Personal HQ** knowledge base in Open WebUI by filename, reuses the existing file id, and removes files that no longer exist locally. It needs `OPEN_WEBUI_PUBLIC_URL` and `OPEN_WEBUI_API_KEY` in `.env`. The LaunchAgent runs `infra/scripts/update-knowledge.sh` daily at 03:45; the log is `backups/knowledge.log`. The live AI tools are authoritative if the export, sync, or Open WebUI is unavailable.
 
 ### Model modes
 
@@ -74,7 +74,7 @@ For a remote deployment, set `HQ_WEB_ORIGIN=https://your-host`, `HQ_ALLOWED_HOST
 
 The AI panel header shows month-to-date OpenRouter spend against a £5 budget, with warnings at 50%, 75% and 90% and an over-budget state. `OPENROUTER_API_KEY` in `.env` must match the OpenRouter key configured in Open WebUI. It is read server-side only and never sent to the browser. `HQ_AI_MONTHLY_BUDGET_GBP` sets the display budget and `HQ_GBP_USD_RATE` converts the provider's USD figures. The badge reads `GET https://openrouter.ai/api/v1/key`, caches the result for five minutes and serves stale data for up to an hour if the provider is unavailable.
 
-The hard stop is the per-key monthly limit in OpenRouter, not Personal HQ. December 2026 keeps the existing $50 limit because the month is already over £5. Before 1 January 2027, open OpenRouter → Keys, edit the Personal HQ key, and set a monthly limit of $6.35 (or `round(£5 × HQ_GBP_USD_RATE, 2)`) with a monthly reset. Rotate the key in Open WebUI and `.env` together.
+The hard stop is the per-key monthly limit in OpenRouter, not Personal HQ. Set that limit in the OpenRouter dashboard (use `round(HQ_AI_MONTHLY_BUDGET_GBP × HQ_GBP_USD_RATE, 2)` if you want the display budget and the provider limit to agree) and enable a monthly reset. Rotate the key in Open WebUI and `.env` together; the app warning cannot stop a call.
 
 ## Notes vault
 

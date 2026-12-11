@@ -7,8 +7,11 @@ personal records in systems the owner controls and keeps every public surface
 off the loopback interface by default.
 
 > **Visual companion:** open [`architecture/visual-guide.html`](architecture/visual-guide.html)
-> for the animated data-flow guide. It is self-contained and has no external
-> assets.
+> in a browser for the animated data-flow guide. It is self-contained and has
+> no external assets. On GitHub, clone the repository or download the raw file
+> and open it locally; the static previews are
+> [light](assets/architecture-light.png) and
+> [dark](assets/architecture-dark.png).
 
 ## Design principles
 

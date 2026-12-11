@@ -145,8 +145,8 @@ Finish Open WebUI's first-run owner setup, then:
 2. Open the tool's Valves and confirm `HQ_AI_URL=http://api:8000`,
    `HQ_AI_TOKEN` and your Personal HQ origin (`http://localhost:3100`).
 3. **Settings → Account → API Keys.** Create a key and put it in `.env` as
-   `OPEN_WEBUI_API_KEY`. This lets Personal HQ sync the knowledge base and the
-   Memory page.
+   `OPEN_WEBUI_API_KEY`. Set `OPEN_WEBUI_PUBLIC_URL=http://127.0.0.1:3000` too.
+   This lets Personal HQ sync the knowledge base and the Memory page.
 4. **Workspace → Models → New Model.** Create the two base models:
    - **Personal HQ** — base `deepseek/deepseek-v4.1-flash-1017`
    - **Personal HQ Deep** — base `openai/gpt-6-luna-pro`
