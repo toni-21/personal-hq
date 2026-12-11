@@ -5027,6 +5027,103 @@ nav[aria-label="Workspace"] {
   font-size: 10.5px;
 }
 
+.finance-connections {
+  display: grid;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.finance-connection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.finance-connection:last-child {
+  border-bottom: 0;
+}
+
+.finance-connection-info {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.finance-connection-info b {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 520;
+}
+
+.finance-connection-info small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.finance-conn-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.finance-conn-dot.active {
+  background: var(--green);
+}
+
+.finance-conn-dot.pending,
+.finance-conn-dot.expired {
+  background: var(--amber);
+}
+
+.finance-conn-dot.error {
+  background: var(--rose);
+}
+
+.finance-connection-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.finance-connection-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 7px;
+  color: var(--muted);
+  border-radius: 6px;
+  font-size: 10.5px;
+}
+
+.finance-connection-actions button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.finance-connection-actions button.danger {
+  color: var(--rose);
+}
+
+.finance-connection-actions button svg {
+  width: 12px;
+  height: 12px;
+}
+
+.finance-conn-error {
+  overflow-wrap: anywhere;
+  color: var(--rose);
+  font-size: 10.5px;
+  font-style: normal;
+}
+
 .finance-table-wrap {
   max-height: min(58vh, 640px);
   overflow: auto;

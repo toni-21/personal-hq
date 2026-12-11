@@ -105,6 +105,7 @@ finance_connections = Table(
         default=OWNER_ID,
     ),
     Column("bank_name", String(80), nullable=False, default=""),
+    Column("country", String(2), nullable=False, default=""),
     Column("environment", String(16), nullable=False, default="sandbox"),
     Column("status", String(16), nullable=False, default="pending"),
     Column("session_ref", Text, nullable=False, default=""),
@@ -149,6 +150,7 @@ finance_accounts = Table(
         default=OWNER_ID,
     ),
     Column("connection_id", Uuid, ForeignKey("finance_connections.id")),
+    Column("provider_account_hash", String(200)),
     Column("bank_name", String(80), nullable=False, default=""),
     Column("nickname", String(80), nullable=False, default=""),
     Column("masked_id", String(80), nullable=False, default=""),
@@ -170,6 +172,12 @@ Index(
     "finance_accounts_user_active_idx",
     finance_accounts.c.user_id,
     finance_accounts.c.active,
+)
+Index(
+    "finance_accounts_provider_hash_idx",
+    finance_accounts.c.user_id,
+    finance_accounts.c.provider_account_hash,
+    unique=True,
 )
 
 finance_transactions = Table(

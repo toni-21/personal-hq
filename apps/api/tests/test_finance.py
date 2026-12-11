@@ -1,14 +1,17 @@
+import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.pool import StaticPool
 
-from app import database, owner
+from app import database, enable_banking, owner
+from app.finance_models import finance_accounts, finance_connections
 from app.main import app
 
 write = {
@@ -419,3 +422,160 @@ def test_deleting_an_account_removes_its_imported_data(
         ).json() == {"deleted": True}
         assert c.get("/api/finance/transactions?month=2026-12").json()["total"] == 0
         assert c.get("/api/finance/accounts").json() == []
+
+
+def test_enable_banking_connect_callback_and_sync(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HQ_WEB_PORT", "3000")
+    monkeypatch.setenv("HQ_WEB_ORIGIN", "http://localhost:3000")
+    db, token = build()
+    settings = enable_banking.Settings(
+        app_id="app-id",
+        private_key_file="/tmp/key.pem",
+        redirect_url="http://localhost:3000/api/finance/connections/callback",
+        session_key_file="/tmp/session.key",
+        enabled=True,
+        interval_hours=12,
+    )
+    session = {
+        "session_id": "session-id",
+        "status": "AUTHORIZED",
+        "accounts": [
+            {
+                "uid": "uid-1",
+                "identification_hash": "hash-1",
+                "account_id": {"iban": "GB33BUKB20201555555555"},
+                "name": "Mock current",
+                "currency": "GBP",
+                "cash_account_type": "CACC",
+            }
+        ],
+        "accounts_data": [{"uid": "uid-1", "identification_hash": "hash-1"}],
+        "aspsp": {"name": "Mock ASPSP", "country": "FI"},
+        "access": {"valid_until": "2027-01-01T00:00:00Z"},
+    }
+    transaction = {
+        "status": "BOOK",
+        "credit_debit_indicator": "DBIT",
+        "transaction_amount": {"amount": "12.34", "currency": "GBP"},
+        "booking_date": "2026-02-03",
+        "value_date": "2026-02-02",
+        "entry_reference": "tx-1",
+        "creditor": {"name": "Cafe"},
+    }
+    monkeypatch.setattr(enable_banking, "settings", lambda: settings)
+    monkeypatch.setattr(enable_banking, "configured", lambda config=None: True)
+    monkeypatch.setattr(
+        enable_banking, "require_configured", lambda config=None: settings
+    )
+    monkeypatch.setattr(enable_banking, "state", lambda: "fixed-state")
+    monkeypatch.setattr(
+        enable_banking,
+        "state_hash",
+        lambda value: hashlib.sha256(value.encode()).hexdigest(),
+    )
+    monkeypatch.setattr(
+        enable_banking,
+        "application",
+        lambda config=None: {
+            "environment": "SANDBOX",
+            "countries": ["FI"],
+            "name": "Personal HQ",
+        },
+    )
+    monkeypatch.setattr(
+        enable_banking,
+        "aspsps",
+        lambda country, config=None: [
+            {
+                "name": "Mock ASPSP",
+                "country": "FI",
+                "maximum_consent_validity": 86400,
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        enable_banking,
+        "start_authorization",
+        lambda **kwargs: {"url": "https://auth.example/start"},
+    )
+    monkeypatch.setattr(
+        enable_banking, "authorize_session", lambda code, config=None: session
+    )
+    monkeypatch.setattr(
+        enable_banking, "encrypt_session", lambda value, config=None: "encrypted"
+    )
+    monkeypatch.setattr(
+        enable_banking, "decrypt_session", lambda value, config=None: "session-id"
+    )
+    monkeypatch.setattr(
+        enable_banking, "get_session", lambda value, config=None: session
+    )
+    monkeypatch.setattr(
+        enable_banking,
+        "account_balances",
+        lambda uid, config=None: [
+            {
+                "balance_type": "CLBD",
+                "balance_amount": {"amount": "10.00", "currency": "GBP"},
+                "reference_date": "2026-02-03",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        enable_banking,
+        "account_transactions",
+        lambda uid, **kwargs: {"transactions": [transaction]},
+    )
+    monkeypatch.setattr(
+        enable_banking, "delete_session", lambda value, config=None: None
+    )
+
+    with patch.object(database, "engine", return_value=db):
+        c = client(db, token)
+        started = c.post(
+            "/api/finance/connections/start",
+            headers=write,
+            json={"bank_name": "Mock ASPSP", "country": "FI"},
+        )
+        assert started.status_code == 201, started.text
+        assert started.json()["url"] == "https://auth.example/start"
+        connection_id = started.json()["connection_id"]
+        callback = c.get(
+            "/api/finance/connections/callback?code=code&state=fixed-state",
+            follow_redirects=False,
+        )
+        assert callback.status_code == 303
+        assert callback.headers["location"] == "http://localhost:3000/#/finance"
+        with db.begin() as conn:
+            connection = (
+                conn.execute(
+                    select(finance_connections).where(
+                        finance_connections.c.id == UUID(connection_id)
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            linked = (
+                conn.execute(
+                    select(finance_accounts).where(
+                        finance_accounts.c.provider_account_hash == "hash-1"
+                    )
+                )
+                .mappings()
+                .one()
+            )
+        assert connection["status"] == "active"
+        assert connection["session_ref"] == "encrypted"
+        assert linked["iban_last4"] == "5555"
+        data = c.get("/api/finance?month=2026-02").json()
+        assert data["bank_sync_enabled"] is True
+        assert len(data["connections"]) == 1
+        rows = c.get("/api/finance/transactions?month=2026-02").json()["rows"]
+        assert len(rows) == 1
+        assert rows[0]["merchant"] == "Cafe"
+        synced = c.post(f"/api/finance/connections/{connection_id}/sync", headers=write)
+        assert synced.status_code == 200, synced.text
+        assert synced.json()["synced"]["accounts"] == 1

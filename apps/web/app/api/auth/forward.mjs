@@ -107,20 +107,29 @@ async function relay(request, url, send) {
       headers,
       body,
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(15000),
     });
     if (upstream.status >= 500) throw new Error("Unavailable");
-    const result =
-      upstream.status === 204
-        ? new Response(null, {
-            status: 204,
-            headers: privateHeaders,
-          })
-        : Response.json(await upstream.json(), {
-            status: upstream.status,
-            headers: privateHeaders,
-          });
+    let result;
+    if (upstream.status >= 300 && upstream.status < 400) {
+      result = new Response(null, {
+        status: upstream.status,
+        headers: privateHeaders,
+      });
+      const location = upstream.headers.get("location");
+      if (location) result.headers.set("location", location);
+    } else if (upstream.status === 204) {
+      result = new Response(null, {
+        status: 204,
+        headers: privateHeaders,
+      });
+    } else {
+      result = Response.json(await upstream.json(), {
+        status: upstream.status,
+        headers: privateHeaders,
+      });
+    }
     const cookies = upstream.headers.getSetCookie?.() ?? [];
     if (cookies.length) {
       for (const value of cookies) result.headers.append("set-cookie", value);
@@ -166,7 +175,7 @@ const reportPath = new RegExp(
   `^(?:(daily|weekly)|failures(?:/${uuid}/resolve)?|${uuid})?$`,
 );
 const financePath = new RegExp(
-  `^(?:entries(?:/${uuid})?|budgets(?:/${uuid}(?:/period)?)?|goals(?:/${uuid})?|accounts(?:/${uuid})?|transactions|transactions/import|transactions/import/analyze|transactions/${uuid}/annotations|overview|connections)?$`,
+  `^(?:entries(?:/${uuid})?|budgets(?:/${uuid}(?:/period)?)?|goals(?:/${uuid})?|accounts(?:/${uuid})?|transactions|transactions/import|transactions/import/analyze|transactions/${uuid}/annotations|overview|connections|connections/(?:start|callback|aspsps|meta)|connections/${uuid}(?:/sync)?)?$`,
 );
 const travelPath = new RegExp(`^(?:trips(?:/${uuid})?)?$`);
 
@@ -269,6 +278,17 @@ function allowFinance(method, path) {
   if (!financePath.test(path)) return false;
   if (!path) return method === "GET";
   if (path === "overview" || path === "connections") return method === "GET";
+  if (
+    path === "connections/meta" ||
+    path === "connections/aspsps" ||
+    path === "connections/callback"
+  )
+    return method === "GET";
+  if (path === "connections/start") return method === "POST";
+  if (path.startsWith("connections/")) {
+    const [, , action] = path.split("/");
+    return action === "sync" ? method === "POST" : method === "DELETE";
+  }
   if (path === "transactions") return method === "GET";
   if (path === "transactions/import" || path === "transactions/import/analyze")
     return method === "POST";

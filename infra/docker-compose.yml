@@ -46,9 +46,16 @@ services:
       HQ_TELEGRAM_BOT_TOKEN: ${HQ_TELEGRAM_BOT_TOKEN:-}
       HQ_TELEGRAM_CHAT_ID: ${HQ_TELEGRAM_CHAT_ID:-}
       HQ_TELEGRAM_MODEL: ${HQ_TELEGRAM_MODEL:-deepseek/deepseek-v4.1-flash}
+      FINANCE_BANK_SYNC_ENABLED: ${FINANCE_BANK_SYNC_ENABLED:-false}
+      ENABLE_BANKING_APP_ID: ${ENABLE_BANKING_APP_ID:-}
+      ENABLE_BANKING_PRIVATE_KEY_FILE: ${ENABLE_BANKING_PRIVATE_KEY_FILE:-/run/secrets/enable-banking.pem}
+      ENABLE_BANKING_REDIRECT_URL: ${ENABLE_BANKING_REDIRECT_URL:-}
+      FINANCE_SESSION_KEY_FILE: ${FINANCE_SESSION_KEY_FILE:-/run/secrets/finance-session.key}
+      FINANCE_SYNC_INTERVAL_HOURS: ${FINANCE_SYNC_INTERVAL_HOURS:-12}
     volumes:
       - "${HQ_NOTES_DIR:?Run make init-env}:/notes:rw"
       - ../integrations/openwebui/playbooks:/playbooks:ro
+      - ../secrets:/run/secrets:ro
     ports: ["127.0.0.1:${HQ_API_PORT:-8000}:8000"]
     networks: [data, default]
     depends_on:

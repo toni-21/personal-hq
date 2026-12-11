@@ -14,7 +14,7 @@ Release 1 adds the owner account and preferences, flat Endeavour containers with
 - **Reports.** A Reports page generates daily briefings and weekly reviews from live data and shows automation failures.
 - **Automation.** A local n8n service runs daily briefing, weekly review, commitment reminders and failure workflows against the owner-scoped automation API.
 - **Notes as knowledge.** Notes carries learning and research tags, freeform tags and Endeavour links, with filters for Learning, Research and Endeavour.
-- **Finance.** A bank-ready ledger with manual entries, accounts, CSV statement import, pending/refund-aware budgets, category review and savings goals. Live Enable Banking consent is not enabled yet.
+- **Finance.** A bank-ready ledger with manual entries, accounts, CSV statement import, pending/refund-aware budgets, category review, savings goals and a read-only Enable Banking sandbox adapter. Production UK consent is not enabled yet.
 - **Life & Travel.** Trips and social plans with destination, dates, travellers, visa state, document checklists and day-by-day itineraries.
 - **Installable app.** Personal HQ is a standalone PWA with its own Dock icon, service-worker shell and offline page.
 - **Telegram.** When configured, the bot provides the Personal HQ assistant and end-of-week commitment reminders; setup is documented in operations.

@@ -241,7 +241,7 @@ export function AiPanel({
             className={frameReady ? "ready" : ""}
             src={url}
             title="Open WebUI"
-            allow="clipboard-read; clipboard-write"
+            allow="clipboard-read; clipboard-write; microphone"
             onLoad={() => setFrameReady(true)}
           />
         </div>

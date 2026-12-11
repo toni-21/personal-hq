@@ -139,7 +139,7 @@ hq.example.com {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		X-Frame-Options "DENY"
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Permissions-Policy "camera=(), microphone=(self \"https://ai.example.com\"), geolocation=()"
 	}
 	reverse_proxy 127.0.0.1:3100
 }
@@ -155,6 +155,11 @@ ai.example.com {
 	reverse_proxy 127.0.0.1:3000
 }
 ```
+
+Replace `ai.example.com` in the microphone allowlist with the exact
+`NEXT_PUBLIC_HQ_AI_URL` origin. The HQ iframe also delegates `microphone` in
+`apps/web/app/ai-panel.tsx`; both the header and the iframe must allow it for
+voice input to work.
 
 Validate and reload:
 

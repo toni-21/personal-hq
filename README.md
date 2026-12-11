@@ -24,7 +24,8 @@ your notes as plain Markdown in a vault you already own.
 - **Daily and weekly reports** — generated from live records, saved before any
   AI summary, with automation failures on the same page.
 - **Finance** — a bank-ready ledger with manual entries, CSV statement import,
-  pending/refund-aware budgets, category review and savings goals.
+  pending/refund-aware budgets, category review, savings goals and read-only
+  Enable Banking sandbox sync.
 - **Life & Travel** — trips and social plans, travellers, visa state,
   document checklists and day-by-day itineraries.
 - **AI workspace** — Open WebUI in a resizable panel with live, scoped tools.

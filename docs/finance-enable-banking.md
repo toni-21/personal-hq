@@ -1,9 +1,10 @@
 # Finance and Enable Banking
 
-Status: **local ledger implemented; live bank consent not tested**. Enable
-Banking is the selected adapter, but no real bank connection, signing key or
-production onboarding has been exercised. Do not describe live bank sync as
-working until the owner pilot in the handoff is complete.
+Status: **read-only sandbox adapter implemented**. The sandbox application is
+registered, the consent/callback flow is wired, and a real S-Pankki sandbox
+account synced 97 transactions line by line. The production application and UK
+bank consent are not enabled yet, so Revolut UK still needs the production
+setup below.
 
 ## What works now
 
@@ -23,6 +24,13 @@ working until the owner pilot in the handoff is complete.
 - Read-only AI finance tools: `get_finance_overview` and
   `search_finance_transactions`. The assistant cannot change a budget, account,
   category or transaction.
+- Enable Banking sandbox connect flow: country and bank selection, consent
+  redirect, single-use state, callback exchange and encrypted session storage.
+- Account mapping by stable `identification_hash`; session UIDs are never used
+  as permanent account ids.
+- Read-only balances plus paginated transactions, committed through the same
+  idempotent ledger as CSV rows.
+- Manual **Sync** and **Disconnect** actions on the Finance page.
 - Idempotent imports keyed by `provider_id` per account.
 - Pending exposure, booked spend, refunds, remaining and after-pending totals.
 - Budget periods with allocation, carry and a closed state.
@@ -41,15 +49,21 @@ The first milestone is covered by tests:
 
 ## What is not connected yet
 
-- Enable Banking OAuth consent, JWT signing, session exchange and revocation.
-- Automatic 12-hour sync and laptop-wake catch-up.
-- Bank-native balance snapshots and account UID remapping.
-- Split transactions, transfer matching and FX exception review.
-- Alerts, recurring-bill suggestions, trends and monthly close snapshots.
+- A production Enable Banking application. The sandbox application has no UK
+  banks: `GET /aspsps?country=GB` returns an empty list, so Revolut UK cannot be
+  linked in sandbox.
+- Production activation and restricted account linking. A production app needs
+  an HTTPS redirect URL and either a signed contract or “Activate by linking
+  accounts” for personal use.
+- Automatic 12-hour sync and laptop-wake catch-up. Sync is manual for now.
+- Renewal prompts and a scheduler-only sync route.
+- Balance history charts, coverage/gap tracking and FX exception review.
+- Split transactions, transfer matching and payment initiation (payments are
+  deliberately out of scope).
 - Any AI or Telegram finance disclosure.
 
-These are deliberate next steps, not hidden behaviour. The Finance page shows
-“Manual entries only” and says live bank sync is not connected.
+These are deliberate next steps. The Finance page shows the real connection
+status and a read-only sync note.
 
 ## CSV import
 
@@ -100,43 +114,59 @@ allowlisted by the Next.js proxy.
 | `PATCH` | `/api/finance/accounts/{id}` | Edit an account |
 | `PUT` | `/api/finance/budgets/{id}/period` | Allocation, carry and close for a month |
 | `GET` | `/api/finance/connections` | Connection attempts and status |
+| `GET` | `/api/finance/connections/meta` | Application name, environment and countries |
+| `GET` | `/api/finance/connections/aspsps?country=` | Banks available in a country |
+| `POST` | `/api/finance/connections/start` | Create state and return the consent URL |
+| `GET` | `/api/finance/connections/callback` | Validate state, exchange code, map accounts |
+| `POST` | `/api/finance/connections/{id}/sync` | Fetch balances and transactions |
+| `DELETE` | `/api/finance/connections/{id}` | Revoke the provider session |
 
 Money is returned as integer minor units and as a decimal string. The canonical
 calculation is in `apps/api/app/finance_ledger.py`.
 
-## Configuration placeholders
+## Configuration
 
-`.env.example` reserves the Enable Banking configuration without a secret:
+The sandbox application is configured with:
 
 ```dotenv
-FINANCE_BANK_SYNC_ENABLED=false
-ENABLE_BANKING_APP_ID=
-ENABLE_BANKING_PRIVATE_KEY_FILE=
-ENABLE_BANKING_REDIRECT_URL=
-FINANCE_SESSION_KEY_FILE=
+FINANCE_BANK_SYNC_ENABLED=true
+ENABLE_BANKING_APP_ID=<application uuid>
+ENABLE_BANKING_PRIVATE_KEY_FILE=/run/secrets/enable-banking.pem
+ENABLE_BANKING_REDIRECT_URL=http://localhost:3100/api/finance/connections/callback
+FINANCE_SESSION_KEY_FILE=/run/secrets/finance-session.key
 FINANCE_SYNC_INTERVAL_HOURS=12
 ```
 
-The private key and session key must be mounted read-only into the API and kept
-out of Git, logs, n8n history and model prompts. The flag stays `false` until
-the provider and restricted production onboarding are verified. Account setup
-and application registration stay in the Enable Banking control panel; the app
-does not implement a duplicate setup API.
+Put `enable-banking.pem` and `finance-session.key` in `./secrets`; compose mounts
+that directory read-only at `/run/secrets`. Both files are ignored by Git. The
+session key is a Fernet key (`openssl rand -base64 32 | tr '+/' '-_'`) and
+encrypts the provider session id at rest.
+
+The private key and session key must stay out of Git, logs, n8n history and
+model prompts. Account setup and application registration stay in the Enable
+Banking control panel; the app does not implement a duplicate setup API.
+
+## Production checklist (Revolut UK)
+
+1. Register a **Production** application in the Enable Banking control panel.
+2. Use an HTTPS redirect, for example
+   `https://<your-hq-host>/api/finance/connections/callback`.
+3. Download the production `.pem`, replace `secrets/enable-banking.pem`, and
+   update `ENABLE_BANKING_APP_ID` and `ENABLE_BANKING_REDIRECT_URL`.
+4. Activate the app by signing the agreement or by **Activate by linking
+   accounts** for restricted personal use. Restricted apps only see the accounts
+   linked to them.
+5. Open Finance → **Connect bank**, choose United Kingdom and Revolut, complete
+   consent, then run **Sync**.
 
 ## Enable Banking next pass
 
-1. Pin the provider contract and fixtures from the API reference.
-2. Add a server-only signer using RS256, the application id as `kid`, issuer
-   `enablebanking.com`, audience `api.enablebanking.com`, and short `iat`/`exp`.
-3. Add `GET /application` configuration verification and `GET /aspsps` discovery.
-4. Implement single-use state, consent redirect, callback exchange and encrypted
-   session reference.
-5. Map provider accounts to stable local account ids; never use session UIDs as
-   permanent ids.
-6. Read balances and paginated transactions, commit only complete windows, and
-   record coverage and gaps.
-7. Add renewal, revocation and a scheduler-only `/api/finance/sync-due` route.
-8. Prove one closed Revolut statement period line by line before enabling any
-   automation or combined totals.
+1. Register and activate the production application for UK banks.
+2. Prove one closed Revolut UK statement period line by line.
+3. Add the 12-hour scheduler and catch-up route, with renewal prompts before
+   consent expiry.
+4. Read balances into the dashboard, add coverage/gap tracking and FX review.
+5. Keep payments disabled; this adapter is AIS-only.
 
-Until then, manual tracking and CSV import remain fully usable.
+Until then, manual tracking, CSV import and the sandbox connection remain fully
+usable.

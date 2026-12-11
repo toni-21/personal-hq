@@ -127,11 +127,25 @@ export type FinanceOverview = {
   unbudgeted: CategoryStatus[];
 };
 
+export type Connection = {
+  id: string;
+  bank_name: string;
+  country: string;
+  environment: "sandbox" | "production" | string;
+  status: "pending" | "active" | "expired" | "disconnected" | "error" | string;
+  expires_at: string | null;
+  last_sync_at: string | null;
+  last_success_at: string | null;
+  last_error: string;
+};
+
 export type FinanceData = {
   entries: Entry[];
   budgets: Budget[];
   goals: Goal[];
   accounts: Account[];
+  connections: Connection[];
+  bank_sync_enabled: boolean;
   transactions: Transaction[];
   overview: FinanceOverview;
 };
