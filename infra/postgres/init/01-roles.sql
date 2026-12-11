@@ -1,0 +1,19 @@
+\getenv app HQ_APP_PASSWORD
+\getenv migrator HQ_MIGRATOR_PASSWORD
+\getenv automation N8N_DB_PASSWORD
+SET log_min_error_statement = panic;
+CREATE ROLE hq_migrator LOGIN PASSWORD :'migrator';
+CREATE ROLE hq_app LOGIN PASSWORD :'app';
+CREATE ROLE n8n_user LOGIN PASSWORD :'automation';
+REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC;
+CREATE DATABASE personal_hq OWNER hq_migrator;
+CREATE DATABASE n8n OWNER n8n_user;
+REVOKE ALL ON DATABASE personal_hq, n8n FROM PUBLIC;
+GRANT CONNECT ON DATABASE personal_hq TO hq_app;
+\connect personal_hq
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO hq_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE hq_migrator IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO hq_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE hq_migrator IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO hq_app;

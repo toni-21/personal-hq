@@ -1,0 +1,79 @@
+{
+  "name": "Personal HQ \u2014 Record automation failure",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "91a32721-6cf1-4f62-8e2f-f2b05647e295",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HQ_API_URL }}/api/automation/failures",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HQ_AI_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Origin",
+              "value": "={{ $env.HQ_WEB_ORIGIN }}"
+            },
+            {
+              "name": "X-HQ-Request",
+              "value": "1"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: $json.workflow?.name || 'n8n', message: $json.execution?.error?.message || 'Workflow failed' }) }}",
+        "options": {}
+      },
+      "id": "3f9a4959-d520-4d69-8552-135ac4da2bd9",
+      "name": "Record failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "68689c1a-fde7-4ab3-ac6e-5cdd786d2ebc",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "pinData": {},
+  "id": "hq-failure"
+}

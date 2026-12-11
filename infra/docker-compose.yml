@@ -1,0 +1,161 @@
+name: personal-hq
+x-service: &service
+  mem_limit: 512m
+  cpus: 1
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+services:
+  migrate:
+    <<: *service
+    build: ../apps/api
+    command: ["alembic", "upgrade", "head"]
+    environment: &admin-db
+      HQ_DB_USER: hq_migrator
+      HQ_DB_PASSWORD: ${HQ_MIGRATOR_PASSWORD:?Missing migration password}
+    networks: [data]
+    depends_on:
+      db: {condition: service_healthy}
+  owner-cli:
+    # Reuse Compose's locally built migration image. Never log setup codes.
+    profiles: [admin]
+    image: "${COMPOSE_PROJECT_NAME}-migrate:latest"
+    pull_policy: never
+    logging: {driver: none}
+    environment: *admin-db
+    networks: [data]
+    entrypoint: ["python", "-m", "app.owner"]
+  api:
+    <<: *service
+    build: ../apps/api
+    restart: unless-stopped
+    environment:
+      HQ_WEB_PORT: ${HQ_WEB_PORT:-3100}
+      HQ_DB_PASSWORD: ${HQ_APP_PASSWORD:?Missing app password}
+      HQ_AI_TOKEN: ${HQ_AI_TOKEN:?Missing AI token}
+      OPEN_WEBUI_URL: ${OPEN_WEBUI_URL:-http://open-webui:8080}
+      OPEN_WEBUI_API_KEY: ${OPEN_WEBUI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      HQ_AI_MONTHLY_BUDGET_GBP: ${HQ_AI_MONTHLY_BUDGET_GBP:-5.00}
+      HQ_GBP_USD_RATE: ${HQ_GBP_USD_RATE:-1.27}
+      HQ_NOTES_DIR: /notes
+      HQ_VAULT_NAME: ${HQ_VAULT_NAME:-PersonalHQNotes}
+      HQ_WEB_ORIGIN: ${HQ_WEB_ORIGIN:-http://localhost:3100}
+      HQ_ALLOWED_HOSTS: ${HQ_ALLOWED_HOSTS:-localhost,127.0.0.1,api}
+      HQ_PLAYBOOKS_DIR: /playbooks
+      HQ_TELEGRAM_BOT_TOKEN: ${HQ_TELEGRAM_BOT_TOKEN:-}
+      HQ_TELEGRAM_CHAT_ID: ${HQ_TELEGRAM_CHAT_ID:-}
+      HQ_TELEGRAM_MODEL: ${HQ_TELEGRAM_MODEL:-deepseek/deepseek-v4.1-flash}
+    volumes:
+      - "${HQ_NOTES_DIR:?Run make init-env}:/notes:rw"
+      - ../integrations/openwebui/playbooks:/playbooks:ro
+    ports: ["127.0.0.1:${HQ_API_PORT:-8000}:8000"]
+    networks: [data, default]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready',timeout=5)"]
+      interval: 10s
+      timeout: 7s
+      retries: 5
+      start_period: 10s
+  web:
+    <<: *service
+    build:
+      context: ../apps/web
+      args:
+        NEXT_PUBLIC_HQ_AI_URL: ${NEXT_PUBLIC_HQ_AI_URL:-}
+    restart: unless-stopped
+    environment:
+      HQ_WEB_PORT: ${HQ_WEB_PORT:-3100}
+      HQ_API_URL: http://api:8000
+      HQ_WEB_ORIGIN: ${HQ_WEB_ORIGIN:-http://localhost:3100}
+    ports: ["127.0.0.1:${HQ_WEB_PORT:-3100}:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+  n8n:
+    <<: *service
+    profiles: [automation]
+    image: n8nio/n8n:1.123.104
+    restart: unless-stopped
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: db
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n_user
+      DB_POSTGRESDB_PASSWORD: ${N8N_DB_PASSWORD:?Missing automation password}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Missing n8n encryption key}
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      N8N_EDITOR_BASE_URL: http://127.0.0.1:${HQ_N8N_PORT:-5678}
+      WEBHOOK_URL: http://127.0.0.1:${HQ_N8N_PORT:-5678}/
+      N8N_SECURE_COOKIE: "false"
+      GENERIC_TIMEZONE: ${HQ_TIMEZONE:-Europe/London}
+      TZ: ${HQ_TIMEZONE:-Europe/London}
+      HQ_AI_TOKEN: ${HQ_AI_TOKEN:?Missing AI token}
+      HQ_API_URL: http://api:8000
+      HQ_WEB_ORIGIN: ${HQ_WEB_ORIGIN:-http://localhost:3100}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_LOG_LEVEL: info
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "336"
+    ports: ["127.0.0.1:${HQ_N8N_PORT:-5678}:5678"]
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ../workflows/n8n:/workflows:ro
+    networks: [data, default]
+    depends_on:
+      db: {condition: service_healthy}
+      api: {condition: service_healthy}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    mem_limit: 768m
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run make init-env}
+      HQ_APP_PASSWORD: ${HQ_APP_PASSWORD:?Missing app password}
+      HQ_MIGRATOR_PASSWORD: ${HQ_MIGRATOR_PASSWORD:?Missing migration password}
+      N8N_DB_PASSWORD: ${N8N_DB_PASSWORD:?Missing automation password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=$$HQ_APP_PASSWORD psql -h 127.0.0.1 -U hq_app -d personal_hq -Atc 'SELECT 1' | grep -qx 1"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 2
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+networks:
+  data:
+    internal: true
+volumes:
+  pgdata:
+  n8n_data:

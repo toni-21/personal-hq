@@ -1,0 +1,27 @@
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.14.0
+    container_name: open-webui
+    ports:
+      - "127.0.0.1:3000:8080"
+    mem_limit: 1536m
+    cpus: 2
+    environment:
+      HQ_AI_URL: http://api:8000
+      HQ_AI_TOKEN: ${HQ_AI_TOKEN:?Missing AI token}
+      HQ_WEB_ORIGIN: ${HQ_WEB_ORIGIN:-http://localhost:3100}
+    volumes:
+      - open-webui:/app/backend/data
+    networks:
+      - default
+      - personal-hq
+    restart: unless-stopped
+
+networks:
+  personal-hq:
+    external: true
+    name: personal-hq_default
+
+volumes:
+  open-webui:
+    name: open-webui

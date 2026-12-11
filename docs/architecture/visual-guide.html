@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Personal HQ — Architecture visual guide</title>
+    <style>
+      :root {
+        --bg: #080b12;
+        --panel: #101724;
+        --panel-2: #0c121c;
+        --ink: #eef2f8;
+        --muted: #93a0b3;
+        --faint: #657286;
+        --line: rgba(230, 238, 248, 0.12);
+        --line-strong: rgba(230, 238, 248, 0.24);
+        --accent: #6cb6ff;
+        --accent-2: #9bd0ff;
+        --mint: #78d6b0;
+        --amber: #f0c27a;
+        --rose: #f19aae;
+        --shadow: 0 30px 80px -48px rgba(0, 0, 0, 0.95);
+        --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+        --radius: 22px;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f4f5f8;
+          --panel: #ffffff;
+          --panel-2: #edf1f6;
+          --ink: #121722;
+          --muted: #586476;
+          --faint: #6b7788;
+          --line: rgba(18, 23, 34, 0.11);
+          --line-strong: rgba(18, 23, 34, 0.22);
+          --accent: #1f6fb2;
+          --accent-2: #2b86d1;
+          --mint: #17795a;
+          --amber: #9a6318;
+          --rose: #a33d5a;
+          --shadow: 0 30px 70px -48px rgba(22, 33, 51, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { background: var(--bg); }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(1100px 520px at 82% -8%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%),
+          var(--bg);
+        color: var(--ink);
+        font: 16px/1.6 var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+      .shell {
+        width: min(100% - 40px, 1180px);
+        margin: 0 auto;
+        padding: 28px 0 80px;
+      }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 0 0 22px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        color: var(--ink);
+        text-decoration: none;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+        background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
+        display: grid;
+        place-items: center;
+        color: var(--accent-2);
+        font-size: 13px;
+        font-weight: 800;
+      }
+      .topbar nav { display: flex; flex-wrap: wrap; gap: 18px; }
+      .topbar nav a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 13.5px;
+      }
+      .topbar nav a:hover { color: var(--ink); }
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 0.46fr);
+        gap: clamp(28px, 5vw, 72px);
+        align-items: end;
+        padding: clamp(44px, 8vw, 92px) 0 clamp(30px, 4vw, 48px);
+      }
+      .eyebrow {
+        margin: 0 0 14px;
+        color: var(--accent-2);
+        font: 600 11.5px/1.2 var(--mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 0;
+        max-width: 760px;
+        font-size: clamp(2.5rem, 6vw, 5.2rem);
+        line-height: 0.98;
+        letter-spacing: -0.065em;
+        font-weight: 560;
+      }
+      .lede {
+        margin: 22px 0 0;
+        max-width: 58ch;
+        color: var(--muted);
+        font-size: clamp(1rem, 1.35vw, 1.2rem);
+      }
+      .hero-aside {
+        padding: 20px 22px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: color-mix(in srgb, var(--panel) 80%, transparent);
+        box-shadow: var(--shadow);
+      }
+      .hero-aside p { margin: 0; color: var(--muted); font-size: 14px; }
+      .hero-aside strong { color: var(--ink); font-weight: 560; }
+      .hero-aside .rule {
+        height: 1px;
+        background: linear-gradient(90deg, var(--accent), transparent);
+        margin: 16px 0;
+        opacity: 0.65;
+      }
+      .hero-aside code { font: 12px var(--mono); color: var(--accent-2); }
+      .stage {
+        position: relative;
+        margin: 12px 0 0;
+        padding: clamp(12px, 2vw, 22px);
+        border: 1px solid var(--line);
+        border-radius: calc(var(--radius) + 6px);
+        background:
+          linear-gradient(120deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 55%),
+          var(--panel);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .stage::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 1px;
+        background: linear-gradient(90deg, var(--accent), transparent 72%);
+        opacity: 0.55;
+      }
+      .stage-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 4px 6px 12px;
+      }
+      .stage-head h2 { margin: 0; font-size: 15px; font-weight: 560; letter-spacing: -0.01em; }
+      .stage-head span { color: var(--faint); font: 11px var(--mono); }
+      svg { display: block; width: 100%; height: auto; }
+      .node rect {
+        fill: color-mix(in srgb, var(--panel-2) 90%, transparent);
+        stroke: var(--line-strong);
+        stroke-width: 1;
+        rx: 14;
+      }
+      .node .dot {
+        fill: color-mix(in srgb, var(--accent) 18%, transparent);
+        stroke: color-mix(in srgb, var(--accent) 60%, transparent);
+      }
+      .node .glyph {
+        fill: var(--accent-2);
+        font: 700 11px var(--mono);
+        text-anchor: middle;
+        dominant-baseline: middle;
+      }
+      .node .title {
+        fill: var(--ink);
+        font: 600 13px var(--sans);
+      }
+      .node .sub {
+        fill: var(--faint);
+        font: 10.5px var(--mono);
+      }
+      .edge {
+        fill: none;
+        stroke: var(--line-strong);
+        stroke-width: 1.25;
+        stroke-dasharray: 4 6;
+        animation: dash 18s linear infinite;
+      }
+      .edge.accent { stroke: color-mix(in srgb, var(--accent) 58%, transparent); }
+      .edge.mint { stroke: color-mix(in srgb, var(--mint) 52%, transparent); }
+      .edge.amber { stroke: color-mix(in srgb, var(--amber) 52%, transparent); }
+      .packet { fill: var(--accent-2); filter: drop-shadow(0 0 6px var(--accent)); }
+      .packet.mint { fill: var(--mint); filter: drop-shadow(0 0 6px var(--mint)); }
+      .packet.amber { fill: var(--amber); filter: drop-shadow(0 0 6px var(--amber)); }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px 22px;
+        padding: 12px 8px 2px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .legend span { display: inline-flex; align-items: center; gap: 7px; }
+      .swatch { width: 18px; height: 2px; border-radius: 2px; background: var(--accent); }
+      .swatch.mint { background: var(--mint); }
+      .swatch.amber { background: var(--amber); }
+      .swatch.line { background: var(--line-strong); }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin: 28px 0 0;
+      }
+      .card {
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: color-mix(in srgb, var(--panel) 88%, transparent);
+      }
+      .card .kicker {
+        margin: 0 0 10px;
+        color: var(--accent-2);
+        font: 600 10.5px/1.2 var(--mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 560; letter-spacing: -0.02em; }
+      .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+      .card ul { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+      .card li + li { margin-top: 6px; }
+      .card code { font: 11.5px var(--mono); color: var(--ink); }
+      .section {
+        display: grid;
+        grid-template-columns: minmax(0, 0.34fr) minmax(0, 1fr);
+        gap: clamp(24px, 5vw, 64px);
+        padding: clamp(42px, 6vw, 72px) 0 0;
+      }
+      .section h2 { margin: 0; font-size: clamp(1.6rem, 2.6vw, 2.5rem); line-height: 1.08; letter-spacing: -0.05em; font-weight: 540; }
+      .section .intro { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
+      .flow-list { display: grid; gap: 12px; }
+      .flow {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        gap: 14px;
+        padding: 16px 18px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: color-mix(in srgb, var(--panel) 72%, transparent);
+      }
+      .flow .num {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        border: 1px solid var(--line-strong);
+        display: grid;
+        place-items: center;
+        color: var(--accent-2);
+        font: 600 11px var(--mono);
+      }
+      .flow b { display: block; margin: 2px 0 4px; font-size: 14px; font-weight: 560; }
+      .flow p { margin: 0; color: var(--muted); font-size: 13px; }
+      .flow code { font: 11.5px var(--mono); color: var(--ink); }
+      .foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: clamp(48px, 7vw, 88px);
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        color: var(--faint);
+        font-size: 12px;
+      }
+      .foot a { color: var(--muted); text-decoration: none; }
+      .foot a:hover { color: var(--ink); }
+      @keyframes dash { to { stroke-dashoffset: -200; } }
+      @media (max-width: 860px) {
+        .hero { grid-template-columns: 1fr; align-items: start; }
+        .grid { grid-template-columns: 1fr; }
+        .section { grid-template-columns: 1fr; }
+        .topbar nav { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .edge { animation: none; }
+        .packet { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="../architecture.md"><span class="mark">HQ</span> Personal HQ</a>
+        <nav aria-label="Documentation">
+          <a href="../installation.md">Install</a>
+          <a href="data-model.md">Data model</a>
+          <a href="interfaces.md">Interfaces</a>
+          <a href="automation.md">Automation</a>
+          <a href="stack.md">Stack</a>
+        </nav>
+      </header>
+
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Architecture · visual guide</p>
+          <h1>One private system.<br />Clear boundaries.</h1>
+          <p class="lede">
+            Personal HQ keeps your records in a local PostgreSQL database, your
+            notes in plain Markdown, and the AI on the outside of both. The
+            diagram below shows the three paths that matter: the owner request,
+            the assistant tool call, and scheduled automation.
+          </p>
+        </div>
+        <aside class="hero-aside" aria-label="At a glance">
+          <p><strong>Single owner.</strong> One account, one workspace, one set of rules.</p>
+          <div class="rule"></div>
+          <p><strong>Local first.</strong> Bound to <code>127.0.0.1</code> by default. The VPS guide hardens the same stack for HTTPS.</p>
+          <div class="rule"></div>
+          <p><strong>No secret in the browser.</strong> The AI token and database passwords stay server-side.</p>
+        </aside>
+      </section>
+
+      <section class="stage" aria-labelledby="stage-title">
+        <div class="stage-head">
+          <h2 id="stage-title">Runtime topology</h2>
+          <span>solid nodes · animated data paths</span>
+        </div>
+        <svg viewBox="0 0 1100 680" role="img" aria-labelledby="diagram-title diagram-desc">
+          <title id="diagram-title">Personal HQ runtime topology</title>
+          <desc id="diagram-desc">
+            Browser to Next.js to FastAPI to PostgreSQL; Open WebUI and n8n call
+            FastAPI with a bearer token; FastAPI calls OpenRouter and Telegram;
+            a backup job reads PostgreSQL and the notes vault.
+          </desc>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" opacity="0.55" />
+            </marker>
+            <path id="p-owner" d="M 176 150 C 236 150, 250 150, 310 150" />
+            <path id="p-web" d="M 472 150 C 532 150, 546 150, 606 150" />
+            <path id="p-db" d="M 768 150 C 826 150, 842 150, 900 150" />
+            <path id="p-ai" d="M 650 314 L 650 204" />
+            <path id="p-auto" d="M 180 360 C 260 360, 480 250, 600 200" />
+            <path id="p-router" d="M 720 196 C 820 196, 860 258, 900 258" />
+            <path id="p-telegram" d="M 736 196 C 820 270, 800 420, 768 468" />
+            <path id="p-notes" d="M 620 196 C 560 270, 520 420, 472 490" />
+            <path id="p-backup-db" d="M 984 200 C 984 340, 920 390, 900 446" />
+            <path id="p-backup-notes" d="M 472 500 C 600 500, 700 500, 804 490" />
+            <path id="p-offsite" d="M 984 534 L 984 584" />
+          </defs>
+
+          <g color="var(--line-strong)">
+            <path class="edge" d="M 176 150 C 236 150, 250 150, 310 150" marker-end="url(#arrow)" />
+            <path class="edge accent" d="M 472 150 C 532 150, 546 150, 606 150" marker-end="url(#arrow)" />
+            <path class="edge accent" d="M 768 150 C 826 150, 842 150, 900 150" marker-end="url(#arrow)" />
+            <path class="edge mint" d="M 650 314 L 650 204" marker-end="url(#arrow)" />
+            <path class="edge amber" d="M 180 360 C 260 360, 480 250, 600 200" marker-end="url(#arrow)" />
+            <path class="edge accent" d="M 720 196 C 820 196, 860 258, 900 258" marker-end="url(#arrow)" />
+            <path class="edge" d="M 736 196 C 820 270, 800 420, 768 468" marker-end="url(#arrow)" />
+            <path class="edge" d="M 620 196 C 560 270, 520 420, 472 490" marker-end="url(#arrow)" />
+            <path class="edge" d="M 984 200 C 984 340, 920 390, 900 446" marker-end="url(#arrow)" />
+            <path class="edge" d="M 472 500 C 600 500, 700 500, 804 490" marker-end="url(#arrow)" />
+            <path class="edge" d="M 984 534 L 984 584" marker-end="url(#arrow)" />
+          </g>
+
+          <g class="node">
+            <rect x="32" y="104" width="144" height="92" />
+            <circle class="dot" cx="58" cy="132" r="12" />
+            <text class="glyph" x="58" y="133">◑</text>
+            <text class="title" x="78" y="136">Owner</text>
+            <text class="sub" x="78" y="154">browser / PWA</text>
+            <text class="sub" x="78" y="170">localhost:3100</text>
+          </g>
+          <g class="node">
+            <rect x="310" y="104" width="162" height="92" />
+            <circle class="dot" cx="336" cy="132" r="12" />
+            <text class="glyph" x="336" y="133">W</text>
+            <text class="title" x="356" y="136">Next.js</text>
+            <text class="sub" x="356" y="154">same-origin proxy</text>
+            <text class="sub" x="356" y="170">apps/web</text>
+          </g>
+          <g class="node">
+            <rect x="606" y="104" width="162" height="92" />
+            <circle class="dot" cx="632" cy="132" r="12" />
+            <text class="glyph" x="632" y="133">A</text>
+            <text class="title" x="652" y="136">FastAPI</text>
+            <text class="sub" x="652" y="154">rules + owner scope</text>
+            <text class="sub" x="652" y="170">apps/api</text>
+          </g>
+          <g class="node">
+            <rect x="900" y="104" width="168" height="92" />
+            <circle class="dot" cx="926" cy="132" r="12" />
+            <text class="glyph" x="926" y="133">P</text>
+            <text class="title" x="946" y="136">PostgreSQL 16</text>
+            <text class="sub" x="946" y="154">private network</text>
+            <text class="sub" x="946" y="170">named volume</text>
+          </g>
+
+          <g class="node">
+            <rect x="606" y="314" width="162" height="92" />
+            <circle class="dot" cx="632" cy="342" r="12" />
+            <text class="glyph" x="632" y="343">AI</text>
+            <text class="title" x="652" y="346">Open WebUI</text>
+            <text class="sub" x="652" y="364">chats + memories</text>
+            <text class="sub" x="652" y="380">127.0.0.1:3000</text>
+          </g>
+          <g class="node">
+            <rect x="32" y="314" width="148" height="92" />
+            <circle class="dot" cx="58" cy="342" r="12" />
+            <text class="glyph" x="58" y="343">N</text>
+            <text class="title" x="78" y="346">n8n</text>
+            <text class="sub" x="78" y="364">optional automation</text>
+            <text class="sub" x="78" y="380">127.0.0.1:5678</text>
+          </g>
+          <g class="node">
+            <rect x="900" y="214" width="168" height="88" />
+            <circle class="dot" cx="926" cy="242" r="12" />
+            <text class="glyph" x="926" y="243">R</text>
+            <text class="title" x="946" y="246">OpenRouter</text>
+            <text class="sub" x="946" y="264">model inference</text>
+            <text class="sub" x="946" y="280">key stays server-side</text>
+          </g>
+
+          <g class="node">
+            <rect x="606" y="446" width="162" height="88" />
+            <circle class="dot" cx="632" cy="474" r="12" />
+            <text class="glyph" x="632" y="475">T</text>
+            <text class="title" x="652" y="478">Telegram</text>
+            <text class="sub" x="652" y="496">owner chat only</text>
+            <text class="sub" x="652" y="512">bot + reminders</text>
+          </g>
+          <g class="node">
+            <rect x="804" y="446" width="188" height="88" />
+            <circle class="dot" cx="830" cy="474" r="12" />
+            <text class="glyph" x="830" y="475">B</text>
+            <text class="title" x="850" y="478">Backup job</text>
+            <text class="sub" x="850" y="496">launchd / cron</text>
+            <text class="sub" x="850" y="512">encrypted archive</text>
+          </g>
+          <g class="node">
+            <rect x="900" y="584" width="168" height="44" />
+            <text class="title" x="984" y="602" text-anchor="middle">Off-device copy</text>
+            <text class="sub" x="984" y="618" text-anchor="middle">iCloud / object store</text>
+          </g>
+
+          <g class="node">
+            <rect x="310" y="446" width="162" height="88" />
+            <circle class="dot" cx="336" cy="474" r="12" />
+            <text class="glyph" x="336" y="475">M</text>
+            <text class="title" x="356" y="478">Notes vault</text>
+            <text class="sub" x="356" y="496">Markdown + YAML</text>
+            <text class="sub" x="356" y="512">Obsidian-native</text>
+          </g>
+
+          <circle class="packet" r="4"><animateMotion dur="4.5s" repeatCount="indefinite" begin="0s"><mpath href="#p-owner" /></animateMotion></circle>
+          <circle class="packet" r="4"><animateMotion dur="4.5s" repeatCount="indefinite" begin="0.7s"><mpath href="#p-web" /></animateMotion></circle>
+          <circle class="packet" r="4"><animateMotion dur="4.5s" repeatCount="indefinite" begin="1.4s"><mpath href="#p-db" /></animateMotion></circle>
+          <circle class="packet mint" r="4"><animateMotion dur="4.2s" repeatCount="indefinite" begin="0.4s"><mpath href="#p-ai" /></animateMotion></circle>
+          <circle class="packet amber" r="4"><animateMotion dur="4.8s" repeatCount="indefinite" begin="1.1s"><mpath href="#p-auto" /></animateMotion></circle>
+          <circle class="packet" r="4"><animateMotion dur="3.8s" repeatCount="indefinite" begin="2.1s"><mpath href="#p-router" /></animateMotion></circle>
+          <circle class="packet" r="4"><animateMotion dur="5.2s" repeatCount="indefinite" begin="0.9s"><mpath href="#p-telegram" /></animateMotion></circle>
+          <circle class="packet" r="4"><animateMotion dur="5.2s" repeatCount="indefinite" begin="2.2s"><mpath href="#p-notes" /></animateMotion></circle>
+          <circle class="packet" r="4"><animateMotion dur="5.2s" repeatCount="indefinite" begin="2.2s"><mpath href="#p-backup-db" /></animateMotion></circle>
+          <circle class="packet" r="4"><animateMotion dur="5.2s" repeatCount="indefinite" begin="2.2s"><mpath href="#p-backup-notes" /></animateMotion></circle>
+          <circle class="packet" r="4"><animateMotion dur="5.2s" repeatCount="indefinite" begin="2.2s"><mpath href="#p-offsite" /></animateMotion></circle>
+        </svg>
+        <div class="legend" aria-label="Legend">
+          <span><i class="swatch"></i> owner request</span>
+          <span><i class="swatch mint"></i> AI tool call</span>
+          <span><i class="swatch amber"></i> scheduled automation</span>
+          <span><i class="swatch line"></i> supporting path</span>
+        </div>
+      </section>
+
+      <section class="grid" aria-label="Three paths">
+        <article class="card">
+          <p class="kicker">01 · Request</p>
+          <h3>The browser goes through the server</h3>
+          <p>
+            Next.js keeps only the session cookie, rejects unknown routes, and
+            forwards an allowlisted call to FastAPI. The API repeats the trust
+            checks and scopes every query to the owner.
+          </p>
+          <ul>
+            <li><code>hq_session</code> is HttpOnly, SameSite=Lax and scoped to <code>/api</code>.</li>
+            <li>Mutations need a trusted origin, JSON and <code>X-HQ-Request: 1</code>.</li>
+            <li>Responses are <code>private, no-store</code>.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <p class="kicker">02 · Assistant</p>
+          <h3>The model gets tools, not the database</h3>
+          <p>
+            Open WebUI holds the chat and the prompt. The Personal HQ tool holds
+            only a bearer token and calls the scoped API. The model never sees a
+            database password or the notes filesystem.
+          </p>
+          <ul>
+            <li>Narrow tools first; full tree only on request.</li>
+            <li>Playbooks load on demand, one at a time.</li>
+            <li>Writes are confirmed and recorded in <code>ai_audit</code>.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <p class="kicker">03 · Automation</p>
+          <h3>Schedules call the same rules</h3>
+          <p>
+            n8n calls the automation API, which generates deterministic reports
+            from live records. Telegram reminders use the same owner scope and
+            time zone as the app.
+          </p>
+          <ul>
+            <li>Reports are saved before any model summary.</li>
+            <li>Failures land on the Reports page.</li>
+            <li>No shell or Docker access is given to a workflow.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section">
+        <div>
+          <h2>What crosses a boundary</h2>
+          <p class="intro">
+            The system is easier to reason about when only three things move
+            between services: a session cookie, a bearer token, and validated
+            JSON.
+          </p>
+        </div>
+        <div class="flow-list">
+          <div class="flow">
+            <span class="num">01</span>
+            <div>
+              <b>Browser → Next.js</b>
+              <p>Session cookie, page request, JSON mutation. The web server strips every other cookie before forwarding.</p>
+            </div>
+          </div>
+          <div class="flow">
+            <span class="num">02</span>
+            <div>
+              <b>Next.js → FastAPI</b>
+              <p>Allowlisted path, <code>hq_session</code>, trusted origin, <code>X-HQ-Request</code> and a 320 KiB body cap.</p>
+            </div>
+          </div>
+          <div class="flow">
+            <span class="num">03</span>
+            <div>
+              <b>Open WebUI / n8n → FastAPI</b>
+              <p><code>Authorization: Bearer HQ_AI_TOKEN</code>. The tool has no database or shell access.</p>
+            </div>
+          </div>
+          <div class="flow">
+            <span class="num">04</span>
+            <div>
+              <b>API → PostgreSQL</b>
+              <p>Owner-scoped SQL under the restricted <code>hq_app</code> role. Migrations use <code>hq_migrator</code>.</p>
+            </div>
+          </div>
+          <div class="flow">
+            <span class="num">05</span>
+            <div>
+              <b>API ↔ Notes vault</b>
+              <p>Read and write Markdown at <code>/notes</code>. No note deletion route. ETag conflict detection protects Obsidian edits.</p>
+            </div>
+          </div>
+          <div class="flow">
+            <span class="num">06</span>
+            <div>
+              <b>API → OpenRouter</b>
+              <p>Report summaries and Telegram chat. The provider key is read server-side only; the app shows spend against a budget.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <span>Personal HQ · architecture visual guide · December 2026</span>
+        <span><a href="../architecture.md">Back to architecture</a> · <a href="data-model.md">Data model</a> · <a href="interfaces.md">Interfaces</a></span>
+      </footer>
+    </main>
+  </body>
+</html>

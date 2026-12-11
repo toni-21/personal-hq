@@ -1,0 +1,37 @@
+.env
+.env.*
+!.env.example
+secrets/*
+!secrets/README.md
+*.pem
+*.key
+*.dump
+backups/
+.venv/
+__pycache__/
+*.py[cod]
+.*_cache/
+.coverage
+node_modules/
+.next/
+next-env.d.ts
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+.agents/
+
+# Design-tool scratch
+.taste-skill/
+
+# Isolated worktrees and SDD scratch
+.worktrees/
+.superpowers/
+
+# Personal knowledge exports
+knowledge/
+
+# Internal design and planning scratch
+docs/superpowers/
+mockups/
