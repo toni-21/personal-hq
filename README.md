@@ -141,4 +141,4 @@ model deliberately deferred.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Personal HQ code is MIT. See [LICENSE](LICENSE). Third-party services and images (Open WebUI, n8n, PostgreSQL, Next.js and others) keep their own licenses.
