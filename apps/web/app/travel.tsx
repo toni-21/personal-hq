@@ -356,7 +356,7 @@ function TripPlanner({
 
   return (
     <dialog open className="travel-dialog wide" aria-label="Plan this trip">
-      <div className="dialog-head">
+      <div className="dialog-head travel-planner-head">
         <div>
           <b>{trip.name}</b>
           <small className="travel-dialog-sub">
@@ -473,7 +473,7 @@ function TripPlanner({
         </section>
       </div>
       {error ? <p role="alert">{error}</p> : null}
-      <div className="travel-form-actions">
+      <div className="travel-form-actions travel-planner-actions">
         <button type="button" onClick={onClose} disabled={busy}>
           Cancel
         </button>

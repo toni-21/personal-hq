@@ -207,14 +207,12 @@ async function forwardRoot(request, path, send, root, allow) {
   const write = request.method !== "GET";
   const refused = guard(request, write);
   if (refused) return refused;
-  return relay(
-    request,
-    new URL(
-      `${root}${path ? `/${path}` : ""}`,
-      process.env.HQ_API_URL || "http://127.0.0.1:8000",
-    ),
-    send,
+  const target = new URL(
+    `${root}${path ? `/${path}` : ""}`,
+    process.env.HQ_API_URL || "http://127.0.0.1:8000",
   );
+  target.search = new URL(request.url).search;
+  return relay(request, target, send);
 }
 
 /** @param {Request} request @param {string} path @param {typeof fetch} send */

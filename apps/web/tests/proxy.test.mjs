@@ -682,6 +682,38 @@ test("accepts the loopback alias around a configured origin", async () => {
   }
 });
 
+test("finance forwards month and filter query strings", async () => {
+  /** @type {string[]} */
+  const seen = [];
+  /** @param {RequestInfo | URL} url */
+  const send = async (url) => {
+    seen.push(String(url));
+    return Response.json({ rows: [], total: 0 });
+  };
+  const response = await forwardFinance(
+    new Request(
+      `${origin}/api/finance/transactions?month=2026-02&limit=200&offset=40`,
+      { headers },
+    ),
+    "transactions",
+    send,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(
+    seen[0],
+    "http://127.0.0.1:8000/api/finance/transactions?month=2026-02&limit=200&offset=40",
+  );
+  await forwardFinance(
+    new Request(`${origin}/api/finance/overview?month=2026-02`, { headers }),
+    "overview",
+    send,
+  );
+  assert.equal(
+    seen[1],
+    "http://127.0.0.1:8000/api/finance/overview?month=2026-02",
+  );
+});
+
 test("finance forwards the ledger routes and rejects unknown paths", async () => {
   /** @type {string[]} */
   const calls = [];

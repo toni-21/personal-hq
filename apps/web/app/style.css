@@ -5166,6 +5166,28 @@ nav[aria-label="Workspace"] {
   width: min(620px, calc(100vw - 32px));
 }
 
+.import-body {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.import-body > .dialog-head {
+  margin-bottom: 2px;
+}
+
+.finance-dialog input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 10px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
 .finance-dialog textarea {
   min-height: 96px;
   font-family: var(--font-geist-mono), var(--font-mono-fallback);
@@ -5174,9 +5196,14 @@ nav[aria-label="Workspace"] {
 
 .import-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 10px;
+}
+
+.import-actions button:disabled {
+  opacity: 0.5;
 }
 
 .import-preview {
@@ -5758,6 +5785,7 @@ nav[aria-label="Workspace"] {
 
 .trip-doc-list {
   display: grid;
+  align-content: start;
   gap: 2px;
 }
 
@@ -5765,7 +5793,10 @@ nav[aria-label="Workspace"] {
   display: flex !important;
   align-items: center;
   gap: 9px;
-  padding: 6px 8px;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  padding: 0 8px;
   border-radius: 7px;
 }
 
@@ -5776,6 +5807,9 @@ nav[aria-label="Workspace"] {
 .trip-doc input {
   width: 15px !important;
   height: 15px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   accent-color: var(--accent);
 }
 
@@ -5997,12 +6031,29 @@ nav[aria-label="Workspace"] {
   transform: translateY(-1px);
 }
 
-/* Consistent picker breathing room for the native caret. */
-select:not([multiple]) {
-  padding-right: 2.2em;
+/* Consistent picker caret. The native arrow hugs the border, so draw our own
+   chevron at a fixed inset and reserve text room for it. */
+.shell {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a1' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
-.finance-account-controls {
+.shell.light {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23596273' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 12px 12px;
+  padding-right: 2.5em;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.finance-list li > .finance-account-controls {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
@@ -6034,11 +6085,13 @@ select:not([multiple]) {
 }
 
 .trip-planner {
+  align-items: start;
   gap: 12px;
   padding: 0 18px;
 }
 
 .trip-plan-section {
+  align-self: start;
   padding: 13px 14px 14px;
   background: var(--surface-2);
   border: 1px solid var(--border);

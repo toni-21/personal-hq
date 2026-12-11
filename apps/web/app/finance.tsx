@@ -1009,119 +1009,130 @@ function ImportDialog({
       className="finance-dialog wide"
       aria-label="Import a statement"
     >
-      <div className="dialog-head">
-        <b>Import a statement</b>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Close"
-          onClick={onClose}
-        >
-          ×
-        </button>
-      </div>
-      {!accounts.length ? (
-        <div className="empty-panel">
-          <Landmark aria-hidden="true" />
-          <div>
-            <b>Add an account first</b>
-            <p>Close this and create the account the statement belongs to.</p>
-          </div>
+      <div className="import-body">
+        <div className="dialog-head">
+          <b>Import a statement</b>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Close"
+            onClick={onClose}
+          >
+            ×
+          </button>
         </div>
-      ) : (
-        <>
-          <label>
-            Account
-            <select
-              value={accountId}
-              onChange={(event) => setAccountId(event.target.value)}
-            >
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.nickname || account.bank_name || "Account"}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            CSV file
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                setFileName(file.name);
-                setText(await file.text());
-                setMapping({});
-                setRows([]);
-                setError("");
-                setAiError("");
-              }}
-            />
-          </label>
-          <label>
-            Or paste the statement
-            <textarea
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                setMapping({});
-                setRows([]);
-                setError("");
-                setAiError("");
-              }}
-              placeholder="date,description,amount,currency,kind,status,category"
-            />
-          </label>
-          <div className="import-actions">
-            <button type="button" onClick={preview} disabled={!text.trim()}>
-              Preview
-            </button>
-            <button
-              type="button"
-              onClick={() => void mapWithAi()}
-              disabled={aiBusy || !text.trim()}
-            >
-              {aiBusy ? "Mapping…" : "Map headers with AI"}
-            </button>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => void importNow()}
-              disabled={busy || !rows.length}
-            >
-              {busy ? "Importing…" : `Import ${rows.length || ""}`}
-            </button>
-          </div>
-          <p className="finance-note">
-            AI mapping sends column names only, never transaction rows. Account
-            numbers, sort codes, card numbers, IBANs and addresses are ignored.
-          </p>
-          {aiError ? (
-            <p className="finance-note" role="alert">
-              {aiError}
-            </p>
-          ) : null}
-          {error ? <p role="alert">{error}</p> : null}
-          {rows.length ? (
-            <div className="import-preview">
-              <p>
-                {fileName || "Statement"} · {rows.length} rows ready
-              </p>
-              <ul>
-                {rows.slice(0, 3).map((row) => (
-                  <li key={row.provider_id}>
-                    <span>{row.value_on}</span>
-                    <b>{row.merchant}</b>
-                    <span>{money(row.gbp_minor / 100)}</span>
-                  </li>
-                ))}
-              </ul>
+        {!accounts.length ? (
+          <div className="empty-panel">
+            <Landmark aria-hidden="true" />
+            <div>
+              <b>Add an account first</b>
+              <p>Close this and create the account the statement belongs to.</p>
             </div>
-          ) : null}
-        </>
-      )}
+          </div>
+        ) : (
+          <>
+            <label>
+              Account
+              <select
+                value={accountId}
+                onChange={(event) => setAccountId(event.target.value)}
+              >
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.nickname || account.bank_name || "Account"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              CSV file
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  const content = await file.text();
+                  const parsed = parseStatementCsv(content, {});
+                  setFileName(file.name);
+                  setText(content);
+                  setMapping({});
+                  setRows(parsed.rows);
+                  setError(parsed.error);
+                  setAiError("");
+                }}
+              />
+            </label>
+            <label>
+              Or paste the statement
+              <textarea
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  setMapping({});
+                  setRows([]);
+                  setError("");
+                  setAiError("");
+                }}
+                placeholder="date,description,amount,currency,kind,status,category"
+              />
+            </label>
+            <div className="import-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={preview}
+                disabled={!text.trim()}
+              >
+                Preview
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => void mapWithAi()}
+                disabled={aiBusy || !text.trim()}
+              >
+                {aiBusy ? "Mapping…" : "Map headers with AI"}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void importNow()}
+                disabled={busy || !rows.length}
+              >
+                {busy ? "Importing…" : `Import ${rows.length || ""}`}
+              </button>
+            </div>
+            <p className="finance-note">
+              AI mapping sends column names only, never transaction rows.
+              Account numbers, sort codes, card numbers, IBANs and addresses are
+              ignored.
+            </p>
+            {aiError ? (
+              <p className="finance-note" role="alert">
+                {aiError}
+              </p>
+            ) : null}
+            {error ? <p role="alert">{error}</p> : null}
+            {rows.length ? (
+              <div className="import-preview">
+                <p>
+                  {fileName || "Statement"} · {rows.length} rows ready
+                </p>
+                <ul>
+                  {rows.slice(0, 3).map((row) => (
+                    <li key={row.provider_id}>
+                      <span>{row.value_on}</span>
+                      <b>{row.merchant}</b>
+                      <span>{money(row.gbp_minor / 100)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </dialog>
   );
 }
@@ -1210,7 +1221,7 @@ export function FinancePage({
           .toLowerCase()
           .includes(term),
       )
-    : transactions;
+    : scopedTransactions;
   const uncategorised = scopedTransactions.filter(
     (transaction) =>
       transaction.source === "bank" &&
