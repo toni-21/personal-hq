@@ -159,6 +159,25 @@ Banking control panel; the app does not implement a duplicate setup API.
 5. Open Finance → **Connect bank**, choose United Kingdom and Revolut, complete
    consent, then run **Sync**.
 
+## Legal pages for the production application
+
+GitHub Pages publishes the privacy and terms pages from `docs/` over HTTPS:
+
+- Privacy: `https://toni-21.github.io/personal-hq/privacy.html`
+- Terms: `https://toni-21.github.io/personal-hq/terms.html`
+- Index: `https://toni-21.github.io/personal-hq/`
+
+Use a real, monitored data-protection mailbox in the Enable Banking form. The
+current pages list `toni-21@users.noreply.github.com` as a placeholder; replace
+it with the owner's privacy address before submitting for activation.
+
+Suggested application description:
+
+> Personal HQ is a private, owner-operated workspace for notes, plans and
+> personal finance. It uses Enable Banking to read the owner's own account
+> balances and transactions on a read-only basis after explicit consent. It
+> does not initiate payments or provide financial advice.
+
 ## Enable Banking next pass
 
 1. Register and activate the production application for UK banks.
