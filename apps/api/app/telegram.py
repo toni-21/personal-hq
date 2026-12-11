@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 import urllib.error
 import urllib.parse
@@ -60,6 +61,7 @@ telegram_state = Table(
 )
 
 router = APIRouter(prefix="/api/automation")
+log = logging.getLogger("personal_hq.telegram")
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -407,19 +409,28 @@ def _execute(name: str, arguments: dict[str, Any]) -> Any:
     if name == "get_tree":
         return _hq("GET", "/api/ai/tree")
     if name == "search":
-        query = urllib.parse.urlencode({"q": arguments["query"]})
-        return _hq("GET", f"/api/ai/search?{query}")
+        query = str(arguments.get("query") or "").strip()
+        if not query:
+            return {"error": "query is required."}
+        return _hq("GET", f"/api/ai/search?{urllib.parse.urlencode({'q': query})}")
     if name == "get_item":
-        return _hq("GET", f"/api/ai/items/{arguments['item_id']}")
+        item_id = str(arguments.get("item_id") or "").strip()
+        if not item_id:
+            return {"error": "item_id is required."}
+        return _hq("GET", f"/api/ai/items/{item_id}")
     if name == "search_notes":
-        query = urllib.parse.urlencode({"q": arguments["query"]})
-        return _hq("GET", f"/api/ai/notes?{query}")
+        query = str(arguments.get("query") or "").strip()
+        if not query:
+            return {"error": "query is required."}
+        return _hq("GET", f"/api/ai/notes?{urllib.parse.urlencode({'q': query})}")
     if name == "list_trips":
         return _hq("GET", "/api/ai/travel/trips")
     if name == "create_trip":
         return _hq("POST", "/api/ai/travel/trips", arguments)
     if name == "update_trip":
-        trip_id = arguments.pop("trip_id")
+        trip_id = str(arguments.pop("trip_id", "") or "").strip()
+        if not trip_id:
+            return {"error": "trip_id is required."}
         return _hq("PATCH", f"/api/ai/travel/trips/{trip_id}", arguments)
     if name == "get_finance_overview":
         params = {
@@ -440,10 +451,15 @@ def _execute(name: str, arguments: dict[str, Any]) -> Any:
     if name == "create_item":
         return _hq("POST", "/api/ai/items", arguments)
     if name == "update_item":
-        item_id = arguments.pop("item_id")
+        item_id = str(arguments.pop("item_id", "") or "").strip()
+        if not item_id:
+            return {"error": "item_id is required."}
         return _hq("PATCH", f"/api/ai/items/{item_id}", arguments)
     if name == "check_in":
-        return _hq("POST", f"/api/ai/items/{arguments['item_id']}/checkin")
+        item_id = str(arguments.get("item_id") or "").strip()
+        if not item_id:
+            return {"error": "item_id is required."}
+        return _hq("POST", f"/api/ai/items/{item_id}/checkin")
     if name == "create_note":
         return _hq("POST", "/api/ai/notes", arguments)
     return {"error": "Unknown tool."}
@@ -593,13 +609,8 @@ def _handle_update(update: dict[str, Any]) -> None:
                         _store(chat_id, "user", text)
                         try:
                             answer = _chat(chat_id, text)
-                        except (
-                            urllib.error.URLError,
-                            OSError,
-                            RuntimeError,
-                            TypeError,
-                            ValueError,
-                        ):
+                        except Exception:
+                            log.exception("Telegram chat failed")
                             answer = (
                                 "Personal HQ AI is unavailable right now. "
                                 "Try again shortly."
@@ -617,7 +628,8 @@ async def _poll() -> None:
             updates = await asyncio.to_thread(_updates, offset + 1)
             for update in updates:
                 await asyncio.to_thread(_handle_update, update)
-        except (urllib.error.URLError, OSError, RuntimeError, TypeError, ValueError):
+        except Exception:
+            log.exception("Telegram poll failed")
             await asyncio.sleep(5)
             continue
         await asyncio.sleep(1)
@@ -628,7 +640,9 @@ _task: asyncio.Task[None] | None = None
 
 def start() -> None:
     global _task
-    if not _configured() or _task is not None:
+    if not _configured():
+        return
+    if _task is not None and not _task.done():
         return
     _task = asyncio.get_running_loop().create_task(_poll())
 

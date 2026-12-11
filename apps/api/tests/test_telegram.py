@@ -283,3 +283,12 @@ def test_hq_keeps_the_field_validation_detail(
         result = telegram._hq("POST", "/api/ai/travel/trips", {"name": "Trip"})
     assert "end_date" in result["detail"]
     assert result["errors"][0]["field"] == "end_date"
+
+
+def test_missing_tool_arguments_return_a_safe_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(telegram, "_hq", lambda *args, **kwargs: {})
+    assert telegram._execute("search", {}) == {"error": "query is required."}
+    assert telegram._execute("update_trip", {}) == {"error": "trip_id is required."}
+    assert telegram._execute("check_in", {}) == {"error": "item_id is required."}
