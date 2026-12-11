@@ -712,6 +712,28 @@ function formatSortCode(value: string) {
   return digits.replace(/(\d{2})(?=\d)/g, "$1-");
 }
 
+const MONTH_LABELS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function shortDate(value: string) {
+  const [year, month, day] = value.split("-");
+  const label = MONTH_LABELS[Number(month) - 1];
+  if (!year || !label || !day) return value;
+  return `${day} ${label}`;
+}
+
 function AccountDialog({
   account,
   onClose,
@@ -1649,58 +1671,97 @@ export function FinancePage({
               <span>{matches.length}</span>
             </header>
             {matches.length ? (
-              <ul className="finance-list finance-transactions">
-                {matches.map((transaction) => {
-                  const debit =
-                    transaction.kind === "purchase" ||
-                    transaction.kind === "fee";
-                  return (
-                    <li key={transaction.id} className="finance-transaction">
-                      <span
-                        className={`finance-tx-mark ${transaction.status}`}
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <b>{transaction.merchant}</b>
-                        <small>
-                          {transaction.category || "Uncategorised"} ·{" "}
-                          {transaction.date} · {transaction.account_name}
-                          {transaction.status === "pending" ? " · pending" : ""}
-                        </small>
-                      </div>
-                      {transaction.source === "bank" &&
-                      !transaction.category ? (
-                        <select
-                          className="finance-category-select"
-                          aria-label={`Categorise ${transaction.merchant}`}
-                          defaultValue=""
-                          disabled={busy}
-                          onChange={(event) => {
-                            if (event.target.value)
-                              void categorise(
-                                transaction.id,
-                                event.target.value,
-                              );
-                          }}
-                        >
-                          <option value="">Categorise…</option>
-                          {CATEGORIES.map((category) => (
-                            <option key={category} value={category}>
-                              {category}
-                            </option>
-                          ))}
-                        </select>
-                      ) : null}
-                      <span
-                        className={`finance-amount ${debit ? "debit" : "credit"}`}
-                      >
-                        {debit ? "−" : "+"}
-                        {money(transaction.gbp_minor / 100)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="finance-table-wrap">
+                <table className="finance-table">
+                  <caption className="sr-only">
+                    Transactions for {month}
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Merchant</th>
+                      <th scope="col">Account</th>
+                      <th scope="col">Category</th>
+                      <th scope="col">Status</th>
+                      <th scope="col" className="tx-amount">
+                        Amount
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matches.map((transaction) => {
+                      const debit =
+                        transaction.kind === "purchase" ||
+                        transaction.kind === "fee";
+                      const pending = transaction.status === "pending";
+                      return (
+                        <tr key={transaction.id}>
+                          <td className="tx-date">
+                            <time
+                              dateTime={transaction.date}
+                              title={transaction.date}
+                            >
+                              {shortDate(transaction.date)}
+                            </time>
+                          </td>
+                          <td className="tx-merchant">
+                            <b>{transaction.merchant}</b>
+                          </td>
+                          <td className="tx-account">
+                            {transaction.account_name || "—"}
+                          </td>
+                          <td className="tx-category">
+                            {transaction.source === "bank" &&
+                            !transaction.category ? (
+                              <select
+                                className="finance-category-select"
+                                aria-label={`Categorise ${transaction.merchant}`}
+                                defaultValue=""
+                                disabled={busy}
+                                onChange={(event) => {
+                                  if (event.target.value)
+                                    void categorise(
+                                      transaction.id,
+                                      event.target.value,
+                                    );
+                                }}
+                              >
+                                <option value="">Categorise…</option>
+                                {CATEGORIES.map((category) => (
+                                  <option key={category} value={category}>
+                                    {category}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span
+                                className="tx-category-label"
+                                data-empty={!transaction.category || undefined}
+                              >
+                                {transaction.category || "Uncategorised"}
+                              </span>
+                            )}
+                          </td>
+                          <td className="tx-status">
+                            <span
+                              className={`finance-status ${pending ? "pending" : "booked"}`}
+                            >
+                              <i aria-hidden="true" />
+                              {pending ? "Pending" : "Booked"}
+                            </span>
+                          </td>
+                          <td
+                            className={`tx-amount ${debit ? "debit" : "credit"}`}
+                          >
+                            {debit ? "−" : "+"}
+                            {money(transaction.gbp_minor / 100)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             ) : query ? (
               <p className="knowledge-state">No matching transactions.</p>
             ) : (

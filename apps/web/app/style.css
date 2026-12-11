@@ -5027,76 +5027,258 @@ nav[aria-label="Workspace"] {
   font-size: 10.5px;
 }
 
-.finance-transactions {
-  gap: 0;
+.finance-table-wrap {
+  max-height: min(58vh, 640px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 
-.finance-transaction {
-  display: grid !important;
-  grid-template-columns: 7px minmax(0, 1fr) auto auto;
-  align-items: center !important;
-  gap: 10px;
-  padding: 9px 0;
+.finance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.finance-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 10px 9px;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.finance-transaction:last-child {
+.finance-table thead th:first-child {
+  padding-left: 0;
+}
+
+.finance-table thead th:last-child {
+  padding-right: 0;
+}
+
+.finance-table tbody tr {
+  transition: background 120ms ease;
+}
+
+.finance-table tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.finance-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.finance-table tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.finance-tx-mark {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--green);
+.finance-table td:first-child {
+  padding-left: 0;
 }
 
-.finance-tx-mark.pending {
-  background: var(--amber);
+.finance-table td:last-child {
+  padding-right: 0;
 }
 
-.finance-transaction > div {
+.tx-date {
+  width: 78px;
+}
+
+.tx-date time {
+  color: var(--muted);
+  font-family: var(--font-geist-mono), var(--font-mono-fallback);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-merchant {
   min-width: 0;
 }
 
-.finance-transaction > div b {
+.tx-merchant b {
   display: block;
   overflow-wrap: anywhere;
   font-size: 13px;
   font-weight: 520;
 }
 
-.finance-transaction > div small {
-  display: block;
-  margin-top: 2px;
+.tx-account {
+  width: 120px;
+  max-width: 120px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-category {
+  width: 150px;
+}
+
+.tx-category-label {
   color: var(--muted);
   font-size: 11.5px;
 }
 
-.finance-amount {
-  font-family: var(--font-geist-mono), var(--font-mono-fallback);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+.tx-category-label[data-empty="true"] {
+  color: var(--faint);
+  font-style: italic;
+}
+
+.tx-status {
+  width: 92px;
+}
+
+.finance-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
   white-space: nowrap;
 }
 
-.finance-amount.debit {
-  color: var(--text);
+.finance-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
 }
 
-.finance-amount.credit {
-  color: var(--green);
+.finance-status.pending {
+  color: var(--amber);
+}
+
+.finance-status.pending i {
+  background: var(--amber);
+}
+
+.tx-amount {
+  width: 120px;
+  color: var(--text);
+  font-family: var(--font-geist-mono), var(--font-mono-fallback);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tx-amount.credit {
+  color: var(--green-text);
 }
 
 .finance-category-select {
-  max-width: 128px;
-  min-height: 28px;
-  padding: 0 6px;
+  width: 100%;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 28px 0 8px;
   color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background-color: transparent;
+  border: 1px solid transparent;
   border-radius: 6px;
-  font-size: 10.5px;
+  font-size: 11px;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.finance-category-select:hover,
+.finance-category-select:focus-visible {
+  background-color: var(--surface-2);
+  border-color: var(--border);
+}
+
+@container (max-width: 900px) {
+  .finance-table th:nth-child(3),
+  .finance-table td:nth-child(3) {
+    display: none;
+  }
+}
+
+@container (max-width: 640px) {
+  .finance-table-wrap {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .finance-table,
+  .finance-table tbody,
+  .finance-table tr,
+  .finance-table td {
+    display: block;
+    width: auto;
+  }
+
+  .finance-table thead {
+    display: none;
+  }
+
+  .finance-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .finance-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .finance-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .tx-merchant {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .tx-amount {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .tx-date {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .tx-account {
+    display: none;
+  }
+
+  .tx-category {
+    grid-column: 1;
+    grid-row: 3;
+    padding-top: 3px;
+  }
+
+  .tx-status {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: end;
+  }
+
+  .finance-category-select {
+    width: auto;
+    max-width: 100%;
+  }
 }
 
 .finance-pending-line {
@@ -5278,21 +5460,6 @@ nav[aria-label="Workspace"] {
   .finance-review > div:first-child {
     padding-top: 0;
     border-top: 0;
-  }
-
-  .finance-transaction {
-    grid-template-columns: 7px minmax(0, 1fr) auto;
-  }
-
-  .finance-category-select {
-    grid-column: 2;
-    max-width: 100%;
-    justify-self: start;
-  }
-
-  .finance-amount {
-    grid-column: 3;
-    grid-row: 1;
   }
 }
 
@@ -6035,10 +6202,12 @@ nav[aria-label="Workspace"] {
    chevron at a fixed inset and reserve text room for it. */
 .shell {
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a1' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --green-text: var(--green);
 }
 
 .shell.light {
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23596273' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --green-text: #146c45;
 }
 
 select:not([multiple]) {
