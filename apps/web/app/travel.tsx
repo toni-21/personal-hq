@@ -23,6 +23,15 @@ import type {
 
 type Reload = () => Promise<void>;
 
+async function responseError(response: Response, fallback: string) {
+  try {
+    const body = (await response.json()) as { detail?: string };
+    if (typeof body.detail === "string" && body.detail.trim())
+      return body.detail;
+  } catch {}
+  return fallback;
+}
+
 const VISA_LABELS: Record<VisaStatus, string> = {
   not_needed: "No visa",
   not_started: "Visa not started",
@@ -130,7 +139,7 @@ function TripDialog({
         },
       );
       if (!response.ok) {
-        setError("Plan was not saved.");
+        setError(await responseError(response, "Plan was not saved."));
         return;
       }
       await onSaved();
@@ -340,7 +349,7 @@ function TripPlanner({
         body: JSON.stringify({ documents, itinerary }),
       });
       if (!response.ok) {
-        setError("Planner was not saved.");
+        setError(await responseError(response, "Planner was not saved."));
         return;
       }
       await onSaved();

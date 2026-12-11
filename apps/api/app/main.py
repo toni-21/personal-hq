@@ -62,9 +62,32 @@ app.add_middleware(
 )
 
 
+def _field_name(location: tuple[object, ...]) -> str:
+    name = ""
+    for part in location:
+        if part == "body":
+            continue
+        text = str(part)
+        if text.isdigit():
+            name += f"[{text}]"
+        else:
+            name += f".{text}" if name else text
+    return name or "request"
+
+
 @app.exception_handler(RequestValidationError)
 async def invalid(request: Request, exc: RequestValidationError) -> Response:
-    return JSONResponse({"detail": "Check the supplied fields."}, 422)
+    details: list[str] = []
+    errors: list[dict[str, str]] = []
+    for error in exc.errors()[:6]:
+        field = _field_name(tuple(error.get("loc", ())))
+        message = str(error.get("msg", "Invalid value")).replace("Value error, ", "")[
+            :240
+        ]
+        details.append(f"{field}: {message}")
+        errors.append({"field": field, "message": message})
+    detail = "; ".join(details)[:600] or "Check the supplied fields."
+    return JSONResponse({"detail": detail, "errors": errors}, 422)
 
 
 @app.middleware("http")

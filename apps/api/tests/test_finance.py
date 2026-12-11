@@ -579,3 +579,47 @@ def test_enable_banking_connect_callback_and_sync(
         synced = c.post(f"/api/finance/connections/{connection_id}/sync", headers=write)
         assert synced.status_code == 200, synced.text
         assert synced.json()["synced"]["accounts"] == 1
+
+
+def test_validation_errors_name_the_field(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HQ_WEB_PORT", "3000")
+    db, token = build()
+    with patch.object(database, "engine", return_value=db):
+        c = client(db, token)
+        amount = c.post(
+            "/api/finance/entries",
+            headers=write,
+            json={
+                "kind": "expense",
+                "amount": 0,
+                "category": "Food",
+                "occurred_on": "2026-12-10",
+            },
+        )
+        assert amount.status_code == 422
+        assert "amount" in amount.json()["detail"]
+        dates = c.post(
+            "/api/travel/trips",
+            headers=write,
+            json={
+                "name": "Madrid and Seville",
+                "start_date": "2026-06-10",
+                "end_date": "2026-06-01",
+            },
+        )
+        assert dates.status_code == 422
+        assert "end_date" in dates.json()["detail"]
+        visa = c.post(
+            "/api/travel/trips",
+            headers=write,
+            json={
+                "name": "Madrid and Seville",
+                "start_date": "2026-06-01",
+                "end_date": "2026-06-08",
+                "visa_status": "unverified",
+            },
+        )
+        assert visa.status_code == 422
+        assert "visa_status" in visa.json()["detail"]

@@ -1,5 +1,8 @@
 "use client";
 import {
+  ChevronDown,
+  ChevronsUpDown,
+  ChevronUp,
   Landmark,
   Pencil,
   Plus,
@@ -401,6 +404,10 @@ function currentMonth() {
   return new Date().toISOString().slice(0, 7);
 }
 
+// Keep the selected month while navigating inside the SPA. A full reload
+// re-evaluates this module and starts again on the current month.
+let rememberedMonth: string | null = null;
+
 function minorMoney(value: number) {
   return money(value / 100);
 }
@@ -733,6 +740,32 @@ function shortDate(value: string) {
   const label = MONTH_LABELS[Number(month) - 1];
   if (!year || !label || !day) return value;
   return `${day} ${label}`;
+}
+
+type SortKey =
+  | "date"
+  | "merchant"
+  | "account"
+  | "category"
+  | "status"
+  | "amount";
+
+function isDebit(transaction: Transaction) {
+  return transaction.kind === "purchase" || transaction.kind === "fee";
+}
+
+function signedAmount(transaction: Transaction) {
+  return isDebit(transaction) ? -transaction.gbp_minor : transaction.gbp_minor;
+}
+
+function sortValue(transaction: Transaction, key: SortKey) {
+  if (key === "amount") return signedAmount(transaction);
+  if (key === "date") return transaction.date;
+  if (key === "merchant") return transaction.merchant.toLowerCase();
+  if (key === "account") return (transaction.account_name || "").toLowerCase();
+  if (key === "category")
+    return (transaction.category || "\uffff").toLowerCase();
+  return transaction.status;
 }
 
 function AccountDialog({
@@ -1417,7 +1450,7 @@ export function FinancePage({
   loading: boolean;
   reload: Reload;
 }) {
-  const [month, setMonth] = useState(currentMonth);
+  const [month, setMonth] = useState(() => rememberedMonth ?? currentMonth());
   const [query, setQuery] = useState("");
   const [entryOpen, setEntryOpen] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
@@ -1428,10 +1461,25 @@ export function FinancePage({
   const [importOpen, setImportOpen] = useState(false);
   const [bankOpen, setBankOpen] = useState(false);
   const [accountFilter, setAccountFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("all");
+  const [merchantFilter, setMerchantFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [amountFilter, setAmountFilter] = useState("all");
+  const [sort, setSort] = useState<{ key: SortKey; direction: "asc" | "desc" }>(
+    {
+      key: "date",
+      direction: "desc",
+    },
+  );
   const [confirming, setConfirming] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const [nonce, setNonce] = useState(0);
+
+  useEffect(() => {
+    if (/^\d{4}-\d{2}$/.test(month)) rememberedMonth = month;
+  }, [month]);
 
   const { overview: fetchedOverview, error: overviewError } =
     useFinanceOverview(month, nonce);
@@ -1478,6 +1526,56 @@ export function FinancePage({
           .includes(term),
       )
     : scopedTransactions;
+  const merchantNeedle = merchantFilter.trim().toLowerCase();
+  const filteredTransactions = matches.filter((transaction) => {
+    if (dateFilter !== "all" && transaction.date !== dateFilter) return false;
+    if (
+      merchantNeedle &&
+      !transaction.merchant.toLowerCase().includes(merchantNeedle)
+    )
+      return false;
+    if (categoryFilter === "uncategorised" && transaction.category)
+      return false;
+    if (
+      categoryFilter !== "all" &&
+      categoryFilter !== "uncategorised" &&
+      transaction.category !== categoryFilter
+    )
+      return false;
+    if (statusFilter !== "all" && transaction.status !== statusFilter)
+      return false;
+    if (amountFilter === "debit" && !isDebit(transaction)) return false;
+    if (amountFilter === "credit" && isDebit(transaction)) return false;
+    return true;
+  });
+  const sortedTransactions = [...filteredTransactions].sort((left, right) => {
+    const leftValue = sortValue(left, sort.key);
+    const rightValue = sortValue(right, sort.key);
+    const compared =
+      typeof leftValue === "number" && typeof rightValue === "number"
+        ? leftValue - rightValue
+        : String(leftValue).localeCompare(String(rightValue));
+    if (compared !== 0) return sort.direction === "asc" ? compared : -compared;
+    return left.id.localeCompare(right.id);
+  });
+  const filtersActive = Boolean(
+    query.trim() ||
+      dateFilter !== "all" ||
+      merchantFilter.trim() ||
+      categoryFilter !== "all" ||
+      statusFilter !== "all" ||
+      amountFilter !== "all",
+  );
+  const dateOptions = Array.from(
+    new Set(scopedTransactions.map((transaction) => transaction.date)),
+  ).sort((left, right) => right.localeCompare(left));
+  const categoryOptions = Array.from(
+    new Set(
+      scopedTransactions
+        .map((transaction) => transaction.category)
+        .filter(Boolean),
+    ),
+  ).sort((left, right) => left.localeCompare(right));
   const uncategorised = scopedTransactions.filter(
     (transaction) =>
       transaction.source === "bank" &&
@@ -1488,6 +1586,64 @@ export function FinancePage({
   async function refresh() {
     await reload();
     setNonce((value) => value + 1);
+  }
+
+  function changeSort(key: SortKey) {
+    setSort((current) =>
+      current.key === key
+        ? {
+            key,
+            direction: current.direction === "asc" ? "desc" : "asc",
+          }
+        : {
+            key,
+            direction: key === "date" || key === "amount" ? "desc" : "asc",
+          },
+    );
+  }
+
+  function clearFilters() {
+    setQuery("");
+    setDateFilter("all");
+    setMerchantFilter("");
+    setCategoryFilter("all");
+    setStatusFilter("all");
+    setAmountFilter("all");
+  }
+
+  function sortHeader(key: SortKey, label: string) {
+    const active = sort.key === key;
+    return (
+      <th
+        scope="col"
+        aria-sort={
+          active
+            ? sort.direction === "asc"
+              ? "ascending"
+              : "descending"
+            : "none"
+        }
+        className={key === "amount" ? "tx-amount" : undefined}
+      >
+        <button
+          type="button"
+          className="finance-sort"
+          onClick={() => changeSort(key)}
+          aria-label={`Sort by ${label.toLowerCase()}`}
+        >
+          {label}
+          {active ? (
+            sort.direction === "asc" ? (
+              <ChevronUp aria-hidden="true" />
+            ) : (
+              <ChevronDown aria-hidden="true" />
+            )
+          ) : (
+            <ChevronsUpDown aria-hidden="true" />
+          )}
+        </button>
+      </th>
+    );
   }
 
   async function remove(path: string, key: string) {
@@ -1708,9 +1864,9 @@ export function FinancePage({
           />
         </div>
         <span className="notes-count">
-          {term
-            ? `${matches.length} of ${scopedTransactions.length}`
-            : `${scopedTransactions.length} transactions`}
+          {sortedTransactions.length === scopedTransactions.length
+            ? `${sortedTransactions.length} transactions`
+            : `${sortedTransactions.length} of ${scopedTransactions.length}`}
         </span>
       </div>
 
@@ -2020,9 +2176,86 @@ export function FinancePage({
           <section className="finance-panel wide">
             <header>
               <h2>Transactions</h2>
-              <span>{matches.length}</span>
+              <span>
+                {filtersActive
+                  ? `${sortedTransactions.length} of ${scopedTransactions.length}`
+                  : matches.length}
+              </span>
             </header>
-            {matches.length ? (
+            {scopedTransactions.length ? (
+              <fieldset className="finance-filters">
+                <legend className="sr-only">Transaction filters</legend>
+                <label>
+                  Date
+                  <select
+                    value={dateFilter}
+                    onChange={(event) => setDateFilter(event.target.value)}
+                  >
+                    <option value="all">All dates</option>
+                    {dateOptions.map((date) => (
+                      <option key={date} value={date}>
+                        {shortDate(date)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Merchant
+                  <input
+                    value={merchantFilter}
+                    placeholder="Filter merchant"
+                    onChange={(event) => setMerchantFilter(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Category
+                  <select
+                    value={categoryFilter}
+                    onChange={(event) => setCategoryFilter(event.target.value)}
+                  >
+                    <option value="all">All categories</option>
+                    <option value="uncategorised">Uncategorised</option>
+                    {categoryOptions.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Status
+                  <select
+                    value={statusFilter}
+                    onChange={(event) => setStatusFilter(event.target.value)}
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="booked">Booked</option>
+                    <option value="pending">Pending</option>
+                  </select>
+                </label>
+                <label>
+                  Type
+                  <select
+                    value={amountFilter}
+                    onChange={(event) => setAmountFilter(event.target.value)}
+                  >
+                    <option value="all">All amounts</option>
+                    <option value="debit">Debits</option>
+                    <option value="credit">Credits</option>
+                  </select>
+                </label>
+                {filtersActive ? (
+                  <button
+                    type="button"
+                    className="secondary finance-clear"
+                    onClick={clearFilters}
+                  >
+                    Clear filters
+                  </button>
+                ) : null}
+              </fieldset>
+            ) : null}
+            {sortedTransactions.length ? (
               <div className="finance-table-wrap">
                 <table className="finance-table">
                   <caption className="sr-only">
@@ -2030,21 +2263,17 @@ export function FinancePage({
                   </caption>
                   <thead>
                     <tr>
-                      <th scope="col">Date</th>
-                      <th scope="col">Merchant</th>
-                      <th scope="col">Account</th>
-                      <th scope="col">Category</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" className="tx-amount">
-                        Amount
-                      </th>
+                      {sortHeader("date", "Date")}
+                      {sortHeader("merchant", "Merchant")}
+                      {sortHeader("account", "Account")}
+                      {sortHeader("category", "Category")}
+                      {sortHeader("status", "Status")}
+                      {sortHeader("amount", "Amount")}
                     </tr>
                   </thead>
                   <tbody>
-                    {matches.map((transaction) => {
-                      const debit =
-                        transaction.kind === "purchase" ||
-                        transaction.kind === "fee";
+                    {sortedTransactions.map((transaction) => {
+                      const debit = isDebit(transaction);
                       const pending = transaction.status === "pending";
                       return (
                         <tr key={transaction.id}>
@@ -2114,7 +2343,7 @@ export function FinancePage({
                   </tbody>
                 </table>
               </div>
-            ) : query ? (
+            ) : query || filtersActive ? (
               <p className="knowledge-state">No matching transactions.</p>
             ) : (
               <div className="empty-panel">

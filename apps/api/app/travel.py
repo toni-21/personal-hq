@@ -5,7 +5,13 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from sqlalchemy import (
     JSON,
     Column,
@@ -121,6 +127,14 @@ class TripCreate(BaseModel):
     documents: list[ChecklistItem] = Field(default_factory=list)
     itinerary: list[ItineraryItem] = Field(default_factory=list)
     notes: str = Field(default="", max_length=2000)
+
+    @field_validator("end_date")
+    @classmethod
+    def valid_dates(cls, value: date | None, info: ValidationInfo) -> date | None:
+        start = info.data.get("start_date")
+        if value and isinstance(start, date) and value < start:
+            raise ValueError("end_date must be on or after start_date.")
+        return value
 
 
 class TripEdit(BaseModel):

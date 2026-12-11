@@ -9,7 +9,12 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationInfo,
+    field_validator,
+)
 from sqlalchemy import desc, func, select
 
 from app import ai, database, finance_ledger, reports, travel
@@ -70,6 +75,14 @@ class AiTripCreate(BaseModel):
     documents: list[str] = Field(default_factory=list)
     itinerary: list[AiItinerary] = Field(default_factory=list)
     notes: str = Field(default="", max_length=2000)
+
+    @field_validator("end_date")
+    @classmethod
+    def valid_dates(cls, value: date | None, info: ValidationInfo) -> date | None:
+        start = info.data.get("start_date")
+        if value and isinstance(start, date) and value < start:
+            raise ValueError("end_date must be on or after start_date.")
+        return value
 
 
 class AiTripEdit(BaseModel):
