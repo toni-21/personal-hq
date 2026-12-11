@@ -168,8 +168,7 @@ GitHub Pages publishes the privacy and terms pages from `docs/` over HTTPS:
 - Index: `https://toni-21.github.io/personal-hq/`
 
 Use a real, monitored data-protection mailbox in the Enable Banking form. The
-current pages list `toni-21@users.noreply.github.com` as a placeholder; replace
-it with the owner's privacy address before submitting for activation.
+current pages use `dannyore001@gmail.com` as the data-protection contact.
 
 Suggested application description:
 
