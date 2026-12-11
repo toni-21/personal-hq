@@ -23,7 +23,7 @@ No cloud account, domain or public certificate is required for local use.
 ## 1. Clone
 
 ```sh
-git clone <your-fork-url> personal-hq
+git clone https://github.com/toni-21/personal-hq.git personal-hq
 cd personal-hq
 ```
 

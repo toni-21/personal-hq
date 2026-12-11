@@ -12,6 +12,8 @@ your notes as plain Markdown in a vault you already own.
 [Visual guide](docs/architecture/visual-guide.html) · [Operations](docs/operations.md) ·
 [VPS deployment](docs/vps-deployment.md)
 
+[![Personal HQ architecture](docs/assets/architecture-preview.png)](docs/architecture/visual-guide.html)
+
 ## What it does
 
 - **Endeavours** — flat life areas with goals, projects, milestones, tasks and
@@ -54,7 +56,7 @@ Requirements: Docker Desktop (or Docker Engine + Compose), Make, Git, OpenSSL,
 and Python 3 for the host checks.
 
 ```sh
-git clone <your-fork-url> personal-hq
+git clone https://github.com/toni-21/personal-hq.git personal-hq
 cd personal-hq
 make init-env
 make up

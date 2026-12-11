@@ -73,7 +73,7 @@ oversubscribe memory below 4 GB with Open WebUI enabled.
 ## 2. Get the code and secrets
 
 ```sh
-git clone <your-fork-url> /srv/personal-hq
+git clone https://github.com/toni-21/personal-hq.git /srv/personal-hq
 cd /srv/personal-hq
 make init-env
 ```
