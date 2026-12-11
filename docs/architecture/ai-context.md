@@ -75,7 +75,15 @@ their trade-off. The owner picks a mode; there is no hidden downgrade. This is
 honest routing: a cheap model is not silently substituted for a hard task, and
 a deep model is not used for a calendar lookup.
 
-### 4. Bounded service context
+### 4. Page-scoped tools
+
+The assistant now has page tools as well as records and playbooks. Finance is
+read-only (`get_finance_overview`, `search_finance_transactions`). Travel plans
+can be listed and, after confirmation, created or edited with documents and an
+itinerary. Reports can be listed and, after confirmation, generated. The
+assistant does not get budget, account, category or memory mutation tools.
+
+### 5. Bounded service context
 
 The Telegram bot has a 12-message history, four tool rounds, 900 completion
 tokens and a 12,000-character tool-result cap. Report summaries have a 10-second

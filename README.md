@@ -28,8 +28,10 @@ your notes as plain Markdown in a vault you already own.
 - **Life & Travel** — trips and social plans, travellers, visa state,
   document checklists and day-by-day itineraries.
 - **AI workspace** — Open WebUI in a resizable panel with live, scoped tools.
-  The assistant can create and edit records after confirmation; it cannot delete
-  permanently, read the database password or reach the shell.
+  The assistant can create and edit records after confirmation, read Finance
+  aggregates, manage Travel plans and generate reports. It cannot change
+  Finance records, delete permanently, read the database password or reach the
+  shell.
 - **Memory** — review what Open WebUI remembers without creating a second copy.
 - **Automation** — optional n8n workflows for daily, weekly and reminder jobs.
 - **Telegram** — optional owner-only assistant and commitment reminders.

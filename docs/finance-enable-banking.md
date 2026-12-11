@@ -12,12 +12,17 @@ working until the owner pilot in the handoff is complete.
 - Accounts (manual, current/savings/credit) with holder name, sort code,
   masked last four digits and an edit flow. Full account numbers are never
   stored.
-- Account context: all accounts, a single account, or manual entries. The
-  summary and ledger follow the selection; budgets stay explicitly global.
+- Account context: all accounts or a single account. The summary and ledger
+  follow the selection; budgets stay explicitly global.
+- Deleting an account removes its imported transactions and balance snapshots
+  after confirmation. Manual entries and budgets are not account-owned.
 - CSV statement import with local header aliases, date/amount normalisation and
   sensitive-column stripping.
 - Optional AI header mapping. Only column names are sent, never transaction
   rows, amounts, account numbers or merchant values.
+- Read-only AI finance tools: `get_finance_overview` and
+  `search_finance_transactions`. The assistant cannot change a budget, account,
+  category or transaction.
 - Idempotent imports keyed by `provider_id` per account.
 - Pending exposure, booked spend, refunds, remaining and after-pending totals.
 - Budget periods with allocation, carry and a closed state.

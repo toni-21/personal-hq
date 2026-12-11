@@ -13,11 +13,13 @@ from sqlalchemy import func, select
 from app import auth, database, finance_ledger
 from app.finance_models import (
     finance_accounts,
+    finance_balances,
     finance_budget_periods,
     finance_budgets,
     finance_connections,
     finance_entries,
     finance_goals,
+    finance_transactions,
 )
 from app.owner import OWNER_ID
 from app.reports import _openrouter
@@ -417,6 +419,33 @@ def update_account(
     if row is None:
         raise HTTPException(404, "Finance account not found.")
     return _account(row)
+
+
+@router.delete("/accounts/{account_id}")
+def delete_account(account_id: UUID, request: Request) -> dict[str, bool]:
+    _require(request)
+    with database.engine().begin() as conn:
+        conn.execute(
+            finance_transactions.delete().where(
+                finance_transactions.c.user_id == OWNER_ID,
+                finance_transactions.c.account_id == account_id,
+            )
+        )
+        conn.execute(
+            finance_balances.delete().where(
+                finance_balances.c.user_id == OWNER_ID,
+                finance_balances.c.account_id == account_id,
+            )
+        )
+        deleted = conn.execute(
+            finance_accounts.delete().where(
+                finance_accounts.c.id == account_id,
+                finance_accounts.c.user_id == OWNER_ID,
+            )
+        ).rowcount
+    if not deleted:
+        raise HTTPException(404, "Finance account not found.")
+    return {"deleted": True}
 
 
 @router.post("/transactions/import")

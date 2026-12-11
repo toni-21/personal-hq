@@ -1221,3 +1221,55 @@ def test_usage_tolerates_a_malformed_provider_payload(
         patch("app.ai.urllib.request.urlopen", return_value=Provider(payload)),
     ):
         assert owner_client(token).get("/api/ai/usage").status_code == 503
+
+
+def test_ai_page_tools_read_finance_and_write_travel(
+    world: tuple[Engine, str, TestClient, Path],
+) -> None:
+    _db, token, client, _vault = world
+    owner = owner_client(token)
+    write = {
+        "Origin": "http://localhost:3000",
+        "X-HQ-Request": "1",
+        "Content-Type": "application/json",
+    }
+    account = owner.post(
+        "/api/finance/accounts",
+        headers=write,
+        json={"nickname": "AI account", "bank_name": "Revolut"},
+    )
+    assert account.status_code == 201, account.text
+    overview = client.get("/api/ai/finance/overview?month=2026-12", headers=ai_headers)
+    assert overview.status_code == 200, overview.text
+    assert overview.json()["currency"] == "GBP"
+
+    trip = client.post(
+        "/api/ai/travel/trips",
+        headers=ai_headers,
+        json={
+            "name": "AI trip",
+            "destination": "Lisbon",
+            "kind": "trip",
+            "travelers": "Toni, Sam",
+            "visa_status": "not_started",
+            "documents": ["Passport", "Insurance"],
+            "itinerary": [{"day": "Day 1", "title": "Arrive", "note": ""}],
+        },
+    )
+    assert trip.status_code == 201, trip.text
+    assert len(trip.json()["documents"]) == 2
+    assert trip.json()["itinerary"][0]["title"] == "Arrive"
+    updated = client.patch(
+        f"/api/ai/travel/trips/{trip.json()['id']}",
+        headers=ai_headers,
+        json={"visa_status": "submitted"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["visa_status"] == "submitted"
+    assert client.get("/api/ai/travel/trips", headers=ai_headers).status_code == 200
+
+    report = client.post("/api/ai/reports/daily", headers=ai_headers, json={})
+    assert report.status_code == 201, report.text
+    listed = client.get("/api/ai/reports", headers=ai_headers)
+    assert listed.status_code == 200
+    assert listed.json()[0]["kind"] == "daily"

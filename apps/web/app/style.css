@@ -5996,3 +5996,87 @@ nav[aria-label="Workspace"] {
 .reports-row:hover {
   transform: translateY(-1px);
 }
+
+/* Consistent picker breathing room for the native caret. */
+select:not([multiple]) {
+  padding-right: 2.2em;
+}
+
+.finance-account-controls {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 3px;
+  margin-left: 6px;
+}
+
+.finance-account-edit {
+  flex: none;
+}
+
+.finance-account-controls .danger {
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 10.5px;
+}
+
+.finance-account-controls > button:not(.finance-account-edit):not(.danger) {
+  min-height: 28px;
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+/* Travel planner dialog rhythm. */
+.travel-planner-head {
+  padding: 16px 18px 0;
+}
+
+.trip-planner {
+  gap: 12px;
+  padding: 0 18px;
+}
+
+.trip-plan-section {
+  padding: 13px 14px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.trip-plan-section > header {
+  margin-bottom: 10px;
+}
+
+.trip-plan-section > header span {
+  color: var(--text);
+  font-weight: 540;
+  letter-spacing: 0.04em;
+}
+
+.trip-add-row,
+.trip-itinerary-form {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.travel-planner-actions {
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.trip-doc-list + .trip-add-row {
+  margin-top: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finance-panel,
+  .travel-trip,
+  .reports-row,
+  .reports-detail {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+}

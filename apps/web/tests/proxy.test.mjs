@@ -707,6 +707,7 @@ test("finance forwards the ledger routes and rejects unknown paths", async () =>
     ],
     ["PUT", `budgets/${first}/period`, `/api/finance/budgets/${first}/period`],
     ["POST", "accounts", "/api/finance/accounts"],
+    ["DELETE", `accounts/${first}`, `/api/finance/accounts/${first}`],
     ["GET", "connections", "/api/finance/connections"],
   ];
   for (const [method, path, expected] of cases) {

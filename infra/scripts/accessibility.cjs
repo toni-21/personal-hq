@@ -5,6 +5,8 @@ const { chromium } = require("playwright-core");
 const { browserOptions } = require("./browser.cjs");
 
 async function audit(page, name) {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.waitForTimeout(50);
 	const issues = await page.evaluate(async () => {
 		const result = await window.axe.run();
 		return result.violations.map(({ id, nodes }) => [

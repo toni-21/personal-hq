@@ -68,6 +68,8 @@ Modes are selections in the model menu, not automatic task routing. There is no 
 
 The assistant also has short operator playbooks for daily review, weekly review, planning, research-to-notes, finance and travel. It loads the index, then one body only when the task matches. The playbooks are reviewed in Git; the assistant cannot rewrite them. See `docs/architecture/ai-context.md` for the design and the Hermes comparison.
 
+Page tools are deliberately scoped. Finance is read-only (`get_finance_overview`, `search_finance_transactions`). Travel plans can be read and, after confirmation, created or edited. Reports can be listed and, after confirmation, generated. The assistant cannot change budgets, accounts, transaction categories or memory.
+
 For a remote deployment, set `HQ_WEB_ORIGIN=https://your-host`, `HQ_ALLOWED_HOSTS=localhost,127.0.0.1,api,your-host` and `NEXT_PUBLIC_HQ_AI_URL=https://ai.your-host` before rebuilding the web image. The web build bakes the AI URL; changing it requires `make up`, not just a restart.
 
 ### AI spending
@@ -78,7 +80,7 @@ The hard stop is the per-key monthly limit in OpenRouter, not Personal HQ. Set t
 
 ## Finance ledger
 
-Finance supports manual income, expense and saving entries, monthly category budgets, accounts, savings goals and CSV statement import. Accounts hold a nickname, bank, holder, type, currency, sort code and only the last four account digits. They can be edited, and the page can show all accounts, one account or manual entries; budgets stay explicitly global.
+Finance supports manual income, expense and saving entries, monthly category budgets, accounts, savings goals and CSV statement import. Accounts hold a nickname, bank, holder, type, currency, sort code and only the last four account digits. They can be edited or deleted, and the page can show all accounts or one account; budgets stay explicitly global.
 
 CSV import detects common bank header aliases locally, normalises dates and debit/credit columns, and ignores account numbers, sort codes, card numbers, IBANs, addresses and balances. If the headers are unfamiliar, **Map headers with AI** sends only the header names, never the statement values. Imported bank facts never overwrite local categories, notes or exclusions when the same statement is imported again.
 

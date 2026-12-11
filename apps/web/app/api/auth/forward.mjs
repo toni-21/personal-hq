@@ -278,7 +278,8 @@ function allowFinance(method, path) {
     return path.endsWith("/annotations") && method === "PATCH";
   }
   if (path === "accounts") return method === "GET" || method === "POST";
-  if (path.startsWith("accounts/")) return method === "PATCH";
+  if (path.startsWith("accounts/"))
+    return method === "PATCH" || method === "DELETE";
   const [root, id, action] = path.split("/");
   if (!["entries", "budgets", "goals"].includes(root)) return false;
   if (root === "budgets" && id && action === "period") return method === "PUT";

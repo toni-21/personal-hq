@@ -195,6 +195,11 @@ alone.
 | `DELETE` | `/api/ai/items/{id}/checkin` | Undo check-in |
 | `POST` | `/api/ai/items/{id}/links` | Link |
 | `DELETE` | `/api/ai/items/{id}/links/{target}` | Unlink |
+| `GET` | `/api/ai/finance/overview?month=` | Read-only finance summary |
+| `GET` | `/api/ai/finance/transactions?month=&query=` | Read-only transaction search |
+| `GET/POST/PATCH` | `/api/ai/travel/trips[/{id}]` | Read and, after confirmation, change plans |
+| `GET` | `/api/ai/reports?limit=` | Read recent reports |
+| `POST` | `/api/ai/reports/{daily\|weekly}` | Generate a report after confirmation |
 | `GET` | `/api/ai/playbooks` | Compact playbook index |
 | `GET` | `/api/ai/playbooks/{name}` | One playbook body |
 | `GET` | `/api/ai/usage` | OpenRouter spend against budget |

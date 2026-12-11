@@ -49,8 +49,9 @@ Then rebuild the web image (`make up`). Leave it empty for local loopback.
 4. Remove any old `open-terminal` tool server. The privileged terminal is
    intentionally gone.
 
-The tool exposes live reads, confirmed writes, `list_playbooks` and
-`read_playbook`. It has no database, filesystem or shell access.
+The tool exposes live reads, confirmed writes, `list_playbooks`,
+`read_playbook`, read-only finance tools, travel plan tools and report
+generation. It has no database, filesystem or shell access.
 
 ## Models
 

@@ -402,3 +402,20 @@ def test_ai_header_mapping_only_sends_headers(monkeypatch: pytest.MonkeyPatch) -
                 ).status_code
                 == 503
             )
+
+
+def test_deleting_an_account_removes_its_imported_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HQ_WEB_PORT", "3000")
+    db, token = build()
+    with patch.object(database, "engine", return_value=db):
+        c = client(db, token)
+        acct = account(c)
+        imported(c, acct["id"], [row("account-delete-1", 1000)])
+        assert c.get("/api/finance/transactions?month=2026-12").json()["total"] == 1
+        assert c.delete(
+            f"/api/finance/accounts/{acct['id']}", headers=write
+        ).json() == {"deleted": True}
+        assert c.get("/api/finance/transactions?month=2026-12").json()["total"] == 0
+        assert c.get("/api/finance/accounts").json() == []

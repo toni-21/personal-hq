@@ -505,6 +505,7 @@ function parseStatementCsv(
     "posted_date",
     "completed_date",
     "date_completed",
+    "started_date",
   ]);
   const amountIndex = find("amount", ["amount", "value", "transaction_amount"]);
   const debitIndex = find("debit", [
@@ -575,18 +576,34 @@ function parseStatementCsv(
       };
     const rawKind = String(cell(kindIndex)).toLowerCase();
     const kind = (
-      rawKind === "debit" || rawKind === "payment" || rawKind === "card payment"
-        ? "purchase"
-        : rawKind === "credit"
-          ? "income"
-          : rawKind || (rawAmount < 0 ? "purchase" : "income")
+      rawKind.includes("refund") || rawKind.includes("reversal")
+        ? "refund"
+        : rawKind.includes("fee") || rawKind.includes("charge")
+          ? "fee"
+          : rawKind.includes("saving")
+            ? "saving"
+            : rawKind.includes("card") ||
+                rawKind.includes("payment") ||
+                rawKind.includes("debit") ||
+                rawKind.includes("purchase") ||
+                rawKind.includes("direct debit") ||
+                rawKind.includes("standing order")
+              ? rawAmount < 0
+                ? "purchase"
+                : "income"
+              : rawKind.includes("topup") ||
+                  rawKind.includes("top up") ||
+                  rawKind.includes("transfer") ||
+                  rawKind.includes("credit") ||
+                  rawKind.includes("salary") ||
+                  rawKind.includes("interest")
+                ? rawAmount < 0
+                  ? "purchase"
+                  : "income"
+                : rawAmount < 0
+                  ? "purchase"
+                  : "income"
     ) as ImportRow["kind"];
-    if (
-      !["purchase", "refund", "income", "saving", "fee", "transfer"].includes(
-        kind,
-      )
-    )
-      return { rows: [], error: `Row ${index} has an unsupported kind.` };
     const amountMinor = Math.round(Math.abs(rawAmount) * 100);
     const gbpValue = Number(cell(gbpIndex).replace(/[£$€,\s]/g, ""));
     const gbpMinor =
@@ -601,14 +618,18 @@ function parseStatementCsv(
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 40);
-    const status = cell(statusIndex).toLowerCase();
+    const rawStatus = cell(statusIndex).toLowerCase();
+    const status =
+      rawStatus.includes("pending") || rawStatus.includes("authoris")
+        ? "pending"
+        : "booked";
     rows.push({
       provider_id: String(
         cell(providerIndex) ||
           `csv-${dateValue}-${index}-${amountMinor}-${slug}`,
       ).slice(0, 200),
       kind,
-      status: status === "pending" ? "pending" : "booked",
+      status,
       value_on: dateValue,
       booked_on: status === "pending" ? null : dateValue,
       amount_minor: amountMinor,
@@ -872,6 +893,7 @@ function AccountDialog({
               <option value="GBP">GBP</option>
               <option value="EUR">EUR</option>
               <option value="USD">USD</option>
+              <option value="NGN">NGN</option>
             </select>
           </label>
         </div>
@@ -1161,11 +1183,9 @@ export function FinancePage({
   const scopedTransactions =
     accountFilter === "all"
       ? transactions
-      : accountFilter === "manual"
-        ? transactions.filter((transaction) => transaction.source === "manual")
-        : transactions.filter(
-            (transaction) => transaction.account_id === accountFilter,
-          );
+      : transactions.filter(
+          (transaction) => transaction.account_id === accountFilter,
+        );
   const scoped = transactionTotals(scopedTransactions);
   const scopedView = accountFilter !== "all";
   const budgets = [...(overview?.budgets ?? [])].sort(
@@ -1367,7 +1387,6 @@ export function FinancePage({
             onChange={(event) => setAccountFilter(event.target.value)}
           >
             <option value="all">All accounts</option>
-            <option value="manual">Manual entries</option>
             {accounts.map((account) => (
               <option key={account.id} value={account.id}>
                 {account.nickname || account.bank_name || "Account"}
@@ -1549,14 +1568,49 @@ export function FinancePage({
                       </small>
                     </div>
                     <span>{account.currency}</span>
-                    <button
-                      type="button"
-                      className="finance-account-edit"
-                      aria-label={`Edit ${account.nickname || account.bank_name}`}
-                      onClick={() => setAccountDialog({ account })}
-                    >
-                      <Pencil aria-hidden="true" />
-                    </button>
+                    <div className="finance-account-controls">
+                      <button
+                        type="button"
+                        className="finance-account-edit"
+                        aria-label={`Edit ${account.nickname || account.bank_name}`}
+                        onClick={() => setAccountDialog({ account })}
+                      >
+                        <Pencil aria-hidden="true" />
+                      </button>
+                      {confirming === `account:${account.id}` ? (
+                        <>
+                          <button
+                            type="button"
+                            className="danger"
+                            disabled={busy}
+                            onClick={() =>
+                              void remove(
+                                `/api/finance/accounts/${account.id}`,
+                                `account:${account.id}`,
+                              )
+                            }
+                          >
+                            Delete data
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirming(null)}
+                            disabled={busy}
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="finance-account-edit"
+                          aria-label={`Delete ${account.nickname || account.bank_name} and its finance data`}
+                          onClick={() => setConfirming(`account:${account.id}`)}
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>

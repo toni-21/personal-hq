@@ -3,12 +3,12 @@ title: Personal HQ
 author: Personal HQ
 version: 1.0
 required_open_webui_version: 0.5.0
-description: Read live Personal HQ records, load small operator playbooks, and make confirmed changes.
+description: Read live Personal HQ records, load playbooks, manage plans, generate reports and make confirmed changes.
 """
 
 import json
 import os
-from typing import Optional
+from typing import Any, Optional
 
 import requests
 from pydantic import BaseModel, Field
@@ -112,6 +112,110 @@ class Tools:
     def read_note(self, note_id: str) -> str:
         """Read one note with its body, tags and parent Endeavour or item."""
         return self._json(self._call("GET", f"/api/ai/notes/{note_id}"))
+
+    def get_finance_overview(self, month: Optional[str] = None) -> str:
+        """Read the Finance totals and budgets. Finance is read-only; never change it."""
+        query = f"?month={requests.utils.quote(month)}" if month else ""
+        return self._json(self._call("GET", f"/api/ai/finance/overview{query}"))
+
+    def search_finance_transactions(
+        self, query: str = "", month: Optional[str] = None
+    ) -> str:
+        """Read transactions from the last or selected month. Finance is read-only."""
+        params = {"query": query, "limit": 50}
+        if month:
+            params["month"] = month
+        return self._json(
+            self._call(
+                "GET",
+                "/api/ai/finance/transactions?"
+                + requests.utils.urlencode(params),
+            )
+        )
+
+    def list_trips(self) -> str:
+        """List trips and social plans with their documents and itineraries."""
+        return self._json(self._call("GET", "/api/ai/travel/trips"))
+
+    def create_trip(
+        self,
+        name: str,
+        kind: str = "trip",
+        destination: str = "",
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        travelers: str = "",
+        visa_status: str = "not_needed",
+        documents: Optional[list[str]] = None,
+        itinerary: Optional[list[dict[str, Any]]] = None,
+        notes: str = "",
+    ) -> str:
+        """Create a trip or social plan. Show the plan and ask the owner first."""
+        return self._json(
+            self._call(
+                "POST",
+                "/api/ai/travel/trips",
+                {
+                    "name": name,
+                    "kind": kind,
+                    "destination": destination,
+                    "start_date": start_date,
+                    "end_date": end_date,
+                    "travelers": travelers,
+                    "visa_status": visa_status,
+                    "documents": documents or [],
+                    "itinerary": itinerary or [],
+                    "notes": notes,
+                },
+            )
+        )
+
+    def update_trip(
+        self,
+        trip_id: str,
+        name: Optional[str] = None,
+        kind: Optional[str] = None,
+        destination: Optional[str] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        travelers: Optional[str] = None,
+        visa_status: Optional[str] = None,
+        documents: Optional[list[str]] = None,
+        itinerary: Optional[list[dict[str, Any]]] = None,
+        notes: Optional[str] = None,
+    ) -> str:
+        """Edit a plan. Show the change and ask the owner first."""
+        data = {
+            key: value
+            for key, value in {
+                "name": name,
+                "kind": kind,
+                "destination": destination,
+                "start_date": start_date,
+                "end_date": end_date,
+                "travelers": travelers,
+                "visa_status": visa_status,
+                "documents": documents,
+                "itinerary": itinerary,
+                "notes": notes,
+            }.items()
+            if value is not None
+        }
+        return self._json(
+            self._call("PATCH", f"/api/ai/travel/trips/{trip_id}", data)
+        )
+
+    def list_reports(self, limit: int = 20) -> str:
+        """List recent daily and weekly reports."""
+        return self._json(
+            self._call("GET", f"/api/ai/reports?limit={max(1, min(limit, 100))}")
+        )
+
+    def generate_report(self, kind: str) -> str:
+        """Generate a daily or weekly report. Ask the owner before calling."""
+        if kind not in ("daily", "weekly"):
+            return '{"error":"kind must be daily or weekly"}'
+        return self._json(self._call("POST", f"/api/ai/reports/{kind}", {}))
 
     def create_note(
         self,

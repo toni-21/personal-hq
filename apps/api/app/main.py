@@ -12,6 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import (
     ai,
+    ai_pages,
     auth,
     endeavours,
     finance,
@@ -30,6 +31,7 @@ app.include_router(endeavours.router)
 app.include_router(endeavours.items_router)
 app.include_router(ai.router)
 app.include_router(playbooks.router)
+app.include_router(ai_pages.router)
 app.include_router(notes.router)
 app.include_router(memories.router)
 app.include_router(reports.reports_router)
