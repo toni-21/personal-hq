@@ -25,8 +25,9 @@
 1. Spending controls for the AI workspace — reduced Phase 2 shipped 9 December 2026 (mode presets + provider cap); gateway, ledger, category budgets and routing remain deferred
 2. Memory and searchable knowledge — memory review surface shipped; notes now carry learning/research tags; Personal HQ-owned memory and embeddings remain deferred
 3. Reports and automation — daily/weekly reports and n8n workflows shipped; the separate research feature was removed; Telegram delivery is in Phase 5
-4. Telegram and optional integrations — assistant and commitment reminders shipped 10 December 2026 (configuration required); optional monitoring remains
-5. ~~Notes platform integration~~ — delivered 8 December 2026 (see 1.5)
-6. VPS deployment when approved — reference guide and production-origin settings shipped
+4. Finance ledger — manual/CSV ledger, accounts, budgets and review shipped; live Enable Banking consent and scheduling remain
+5. Telegram and optional integrations — assistant and commitment reminders shipped 10 December 2026 (configuration required); optional monitoring remains
+6. ~~Notes platform integration~~ — delivered 8 December 2026 (see 1.5)
+7. VPS deployment when approved — reference guide and production-origin settings shipped
 
-7. Open-source documentation and a visual architecture guide — shipped 11 December 2026
+8. Open-source documentation and a visual architecture guide — shipped 11 December 2026

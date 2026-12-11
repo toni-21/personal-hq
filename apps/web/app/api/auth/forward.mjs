@@ -166,7 +166,7 @@ const reportPath = new RegExp(
   `^(?:(daily|weekly)|failures(?:/${uuid}/resolve)?|${uuid})?$`,
 );
 const financePath = new RegExp(
-  `^(?:entries(?:/${uuid})?|budgets(?:/${uuid})?|goals(?:/${uuid})?)?$`,
+  `^(?:entries(?:/${uuid})?|budgets(?:/${uuid}(?:/period)?)?|goals(?:/${uuid})?|accounts(?:/${uuid})?|transactions|transactions/import|transactions/${uuid}/annotations|overview|connections)?$`,
 );
 const travelPath = new RegExp(`^(?:trips(?:/${uuid})?)?$`);
 
@@ -270,8 +270,17 @@ export async function forwardReports(request, path, send = fetch) {
 function allowFinance(method, path) {
   if (!financePath.test(path)) return false;
   if (!path) return method === "GET";
-  const [root, id] = path.split("/");
+  if (path === "overview" || path === "connections") return method === "GET";
+  if (path === "transactions") return method === "GET";
+  if (path === "transactions/import") return method === "POST";
+  if (path.startsWith("transactions/")) {
+    return path.endsWith("/annotations") && method === "PATCH";
+  }
+  if (path === "accounts") return method === "GET" || method === "POST";
+  if (path.startsWith("accounts/")) return method === "PATCH";
+  const [root, id, action] = path.split("/");
   if (!["entries", "budgets", "goals"].includes(root)) return false;
+  if (root === "budgets" && id && action === "period") return method === "PUT";
   if (!id) return method === "GET" || method === "POST";
   return method === "PATCH" || method === "DELETE";
 }

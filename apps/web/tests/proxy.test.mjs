@@ -4,6 +4,7 @@ import {
   forward,
   forwardAiUsage,
   forwardEndeavours,
+  forwardFinance,
   forwardItems,
   forwardMemories,
   forwardNotes,
@@ -679,4 +680,43 @@ test("accepts the loopback alias around a configured origin", async () => {
   } finally {
     delete process.env.HQ_WEB_ORIGIN;
   }
+});
+
+test("finance forwards the ledger routes and rejects unknown paths", async () => {
+  /** @type {string[]} */
+  const calls = [];
+  /** @param {RequestInfo | URL} url @param {RequestInit} [init] */
+  const send = async (url, init) => {
+    const target = url instanceof URL ? url : new URL(String(url));
+    calls.push(`${init?.method} ${target.pathname}`);
+    return Response.json({ ok: true });
+  };
+  const cases = [
+    ["GET", "overview", "/api/finance/overview"],
+    ["GET", "transactions", "/api/finance/transactions"],
+    ["POST", "transactions/import", "/api/finance/transactions/import"],
+    [
+      "PATCH",
+      `transactions/${first}/annotations`,
+      `/api/finance/transactions/${first}/annotations`,
+    ],
+    ["PUT", `budgets/${first}/period`, `/api/finance/budgets/${first}/period`],
+    ["POST", "accounts", "/api/finance/accounts"],
+    ["GET", "connections", "/api/finance/connections"],
+  ];
+  for (const [method, path, expected] of cases) {
+    const response = await forwardFinance(
+      request("finance", method, path),
+      path,
+      send,
+    );
+    assert.equal(response.status, 200, `${method} ${path}`);
+    assert.equal(calls.at(-1), `${method} ${expected}`);
+  }
+  const refused = await forwardFinance(
+    request("finance", "POST", "transactions/unknown"),
+    "transactions/unknown",
+    send,
+  );
+  assert.equal(refused.status, 404);
 });

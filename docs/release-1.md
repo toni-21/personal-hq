@@ -14,7 +14,7 @@ Release 1 adds the owner account and preferences, flat Endeavour containers with
 - **Reports.** A Reports page generates daily briefings and weekly reviews from live data and shows automation failures.
 - **Automation.** A local n8n service runs daily briefing, weekly review, commitment reminders and failure workflows against the owner-scoped automation API.
 - **Notes as knowledge.** Notes carries learning and research tags, freeform tags and Endeavour links, with filters for Learning, Research and Endeavour.
-- **Finance.** Entries for income, expenses and savings, monthly budgets with spend bars, and savings goals with progress.
+- **Finance.** A bank-ready ledger with manual entries, accounts, CSV statement import, pending/refund-aware budgets, category review and savings goals. Live Enable Banking consent is not enabled yet.
 - **Life & Travel.** Trips with destination, dates, status and notes.
 - **Installable app.** Personal HQ is a standalone PWA with its own Dock icon, service-worker shell and offline page.
 - **Telegram.** When configured, the bot provides the Personal HQ assistant and end-of-week commitment reminders; setup is documented in operations.
@@ -25,7 +25,7 @@ Release 1 adds the owner account and preferences, flat Endeavour containers with
 
 ## Verification
 
-- `make check`: API formatting, linting, strict typing and 118 tests; web formatting, typing and 76 tests; launcher, mode and n8n script tests.
+- `make check`: API formatting, linting, strict typing and 122 tests; web formatting, typing and 78 tests; launcher, mode and n8n script tests.
 - `make test-db`: migration 0014 round trip, role isolation, persistence and both restores.
 - `npm run build`: production Next.js build.
 - Browser proof on a disposable stack: setup, preferences, persistence across restarts, Endeavour creation, goal/task hierarchy, item move, commitment check-in, archive/restore, note creation from an item, parent grouping, editing, parent-chip navigation, ⌘K note search and Obsidian links, Memory page and unavailable state, Reports page and daily briefing, Notes filters, Finance, Life & Travel, PWA manifest/service worker, session renewal, logout, expiry and log redaction.

@@ -573,64 +573,95 @@
   }
 }
 
-/* Editorial hero */
+/* Quiet workbench hero and panels */
 .ov-head {
   position: relative;
-  overflow: hidden;
-  padding: clamp(22px, 3vw, 36px);
-  margin-bottom: 20px;
-  background:
-    radial-gradient(
-      90% 150% at 100% 0%,
-      rgba(108, 182, 255, 0.18),
-      transparent 58%
-    ),
-    var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-xl);
-  box-shadow: var(--shadow-card);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  align-items: center;
+  gap: 34px;
+  overflow: visible;
+  margin-bottom: 6px;
+  padding: 26px 0 24px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .light .ov-head {
-  background:
-    radial-gradient(
-      90% 150% at 100% 0%,
-      rgba(31, 111, 178, 0.1),
-      transparent 58%
-    ),
-    var(--surface);
+  background: transparent;
 }
 
 .ov-head::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 1px;
-  background: linear-gradient(90deg, var(--accent), transparent 70%);
-  opacity: 0.55;
+  display: none;
 }
 
 .ov-head h1 {
-  font-size: clamp(2.1rem, 3.8vw, 3.5rem);
+  font-size: clamp(2rem, 3.6vw, 3.15rem);
   font-weight: 520;
+  line-height: 1.02;
   letter-spacing: -0.055em;
 }
 
-.ov-head .focus-pill {
-  background: color-mix(in srgb, var(--surface-2) 75%, transparent);
+.ov-head p {
+  max-width: 62ch;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.ov-head .eyebrow {
+  margin-bottom: 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ov-panel {
+  padding: 17px 18px;
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.ov-panel:hover {
   border-color: var(--border-strong);
 }
 
-.ov-weekly {
-  border-radius: var(--r-xl);
-  background:
-    linear-gradient(120deg, var(--accent-soft), transparent 55%), var(--surface);
+.ov-panel-head {
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
 }
 
-@container (max-width: 980px) {
+.ov-panel-head h2 {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.ov-panel-head > span {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ov-weekly {
+  margin-top: 14px;
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+@container (max-width: 700px) {
   .ov-head {
+    grid-template-columns: minmax(0, 1fr);
     align-items: flex-start;
-    flex-direction: column;
+    gap: 18px;
+    padding: 20px 0;
   }
 
   .ov-grid {

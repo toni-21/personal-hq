@@ -1,5 +1,7 @@
 "use client";
 import { ArrowRight, Check, Flame, Plus } from "lucide-react";
+
+import { EmptyCheck, TrailArt, WeekRing } from "./illustrations";
 import "./overview.css";
 
 import { itemBreadcrumbs, kindLabel } from "./endeavour-helpers.mjs";
@@ -116,7 +118,7 @@ export function Overview({
   return (
     <>
       <section className="greeting ov-head" aria-labelledby="ov-greeting">
-        <div>
+        <div className="ov-head-copy">
           <div className="eyebrow">
             <span className="live" aria-hidden="true">
               <i />
@@ -133,13 +135,34 @@ export function Overview({
               {allDue.length} {allDue.length === 1 ? "task" : "tasks"} due today
               or overdue
             </b>{" "}
-            and <b>{open} commitments</b> still open this week.
+            and{" "}
+            <b>
+              {open} {open === 1 ? "commitment" : "commitments"}
+            </b>{" "}
+            still open this week.
           </p>
+          <div className="ov-head-actions">
+            <button type="button" className="primary" onClick={onAdd}>
+              <Plus aria-hidden="true" />
+              Add item
+            </button>
+            {onOpenReports ? (
+              <button
+                type="button"
+                className="ov-text-action"
+                onClick={onOpenReports}
+              >
+                Open Reports <ArrowRight aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
         </div>
-        <div className="focus-pill">
-          <i data-state={open ? "open" : "closed"} />
-          Week {isoWeek(today)} · {checkins} of {targets || 0} check-ins
-        </div>
+        <WeekRing
+          week={isoWeek(today)}
+          checkins={checkins}
+          targets={targets}
+          open={open}
+        />
       </section>
 
       {weeklyReview ? (
@@ -165,9 +188,11 @@ export function Overview({
           <header className="ov-panel-head">
             <h2>Today</h2>
             <span>{allDue.length} tasks</span>
-            <button type="button" onClick={onAdd}>
-              Add item <ArrowRight />
-            </button>
+            {due.length ? (
+              <button type="button" onClick={onAdd}>
+                Add item <ArrowRight />
+              </button>
+            ) : null}
           </header>
           {due.length ? (
             due.map(({ item, overdue }) => (
@@ -197,8 +222,12 @@ export function Overview({
               </div>
             ))
           ) : (
-            <div className="ov-empty">
-              <p>No tasks are due today or overdue.</p>
+            <div className="ov-empty ov-empty-today">
+              <EmptyCheck />
+              <div>
+                <b>Nothing due today</b>
+                <p>Nothing is due today. Add a task, or leave the day clear.</p>
+              </div>
               <button type="button" onClick={onAdd}>
                 <Plus /> Add an item
               </button>
@@ -312,42 +341,55 @@ export function Overview({
             <h2>Momentum</h2>
             <span>Tasks completed</span>
           </header>
-          <div className="ov-bars">
-            {days.map((day) => (
-              <div
-                className={day.today ? "ov-bar-col today" : "ov-bar-col"}
-                key={day.day}
-                title={`${clock(new Date(`${day.day}T12:00:00Z`), "UTC", "en-GB")} · ${day.count}`}
-              >
-                <span className="ov-bar">
-                  <i
-                    style={{
-                      height: day.count
-                        ? `${Math.max(
-                            6,
-                            (day.count /
-                              Math.max(
-                                ...days.map((entry) => entry.count),
-                                1,
-                              )) *
-                              100,
-                          )}%`
-                        : "2%",
-                    }}
-                  />
-                </span>
-                <small>{day.label}</small>
+          {completed ? (
+            <>
+              <div className="ov-bars">
+                {days.map((day) => (
+                  <div
+                    className={day.today ? "ov-bar-col today" : "ov-bar-col"}
+                    key={day.day}
+                    title={`${clock(new Date(`${day.day}T12:00:00Z`), "UTC", "en-GB")} · ${day.count}`}
+                  >
+                    <span className="ov-bar">
+                      <i
+                        style={{
+                          height: day.count
+                            ? `${Math.max(
+                                8,
+                                (day.count /
+                                  Math.max(
+                                    ...days.map((entry) => entry.count),
+                                    1,
+                                  )) *
+                                  100,
+                              )}%`
+                            : "2%",
+                        }}
+                      />
+                    </span>
+                    <small>{day.label}</small>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <div className="ov-foot">
-            <span>
-              <b>{completed} tasks</b> completed
-            </span>
-            <span>
-              {completed ? `Best day · ${best.label}` : "No completions yet"}
-            </span>
-          </div>
+              <div className="ov-foot">
+                <span>
+                  <b>{completed} tasks</b> completed
+                </span>
+                <span>Best day · {best.label}</span>
+              </div>
+            </>
+          ) : (
+            <div className="ov-empty ov-empty-trail">
+              <TrailArt />
+              <div>
+                <b>No completions yet</b>
+                <p>Finish a task and the week's trail starts here.</p>
+              </div>
+              <button type="button" onClick={onAdd}>
+                <Plus /> Add a task
+              </button>
+            </div>
+          )}
         </section>
       </div>
     </>

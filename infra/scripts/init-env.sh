@@ -19,4 +19,6 @@ file=${1:-.env}
   printf 'HQ_N8N_PORT=5678\n'
   printf 'HQ_NOTES_DIR=%s\n' "$HOME/Documents/PersonalHQNotes"
   printf 'HQ_VAULT_NAME=PersonalHQNotes\n'
+  printf 'FINANCE_BANK_SYNC_ENABLED=false\n'
+  printf 'FINANCE_SYNC_INTERVAL_HOURS=12\n'
 } > "$file"

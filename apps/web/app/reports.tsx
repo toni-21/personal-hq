@@ -147,7 +147,7 @@ export function ReportsPage({
     <section className="reports-page">
       <div className="page-head reports-head">
         <div>
-          <p className="eyebrow">Reports</p>
+          <p className="eyebrow">Briefings · Local</p>
           <h1>Reports</h1>
           <p>Daily briefings and weekly reviews.</p>
         </div>
@@ -162,6 +162,7 @@ export function ReportsPage({
           </button>
           <button
             type="button"
+            className="secondary"
             disabled={Boolean(busy)}
             onClick={() => void generate("weekly")}
           >
@@ -276,7 +277,7 @@ export function ReportsPage({
                 <h2>{detail.title}</h2>
                 <small>
                   {reportDate(detail)}
-                  {detail.period_start
+                  {detail.kind === "weekly" && detail.period_start
                     ? ` · ${detail.period_start} → ${detail.period_end ?? detail.period_start}`
                     : ""}
                   {detail.cost_usd ? ` · $${detail.cost_usd.toFixed(5)}` : ""}
@@ -286,7 +287,9 @@ export function ReportsPage({
                 <p className="reports-summary">{detail.summary}</p>
               ) : null}
               <div className="reports-body">
-                <Markdown remarkPlugins={[remarkGfm]}>{detail.body}</Markdown>
+                <Markdown remarkPlugins={[remarkGfm]}>
+                  {detail.body.replace(/^# .*\n+/, "")}
+                </Markdown>
               </div>
               {detail.sources.length ? (
                 <section className="reports-sources">

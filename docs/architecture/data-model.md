@@ -172,6 +172,12 @@ only available to the owner in the UI; the AI has no permanent-delete tool.
 | `finance_entries` | Income, expense or saving | `amount > 0`; `kind` in `income`, `expense`, `saving`; dates are local days |
 | `finance_budgets` | Monthly limit per category | One budget per case-insensitive category; limit > 0 |
 | `finance_goals` | Savings target and progress | Target > 0; saved amount cannot be negative |
+| `finance_accounts` | Manual or bank-linked account | Current/savings/credit; optional connection |
+| `finance_transactions` | Imported bank rows | Idempotent by `(user, account, provider_id)`; pending/booked; exact minor units |
+| `finance_balances` | Bank balance snapshots | Booked/available/expected, kept separate |
+| `finance_budget_periods` | Monthly allocation snapshot | Unique category/month; allocation and carry in minor units |
+| `finance_connections` | Consent attempt/session state | Provider status, expiry, state hash, last sync/error |
+| `finance_sync_jobs` | Sync audit | Counts, status, bounded error |
 | `trips` | Life and travel records | Status in `planned`, `active`, `done`; dates are optional |
 
 Currency is GBP in the current UI. The data model stores amounts, not a currency
@@ -187,6 +193,11 @@ column; a multi-currency ledger would need a migration.
 `reports.sources` is retained as an empty JSON array for compatibility. The
 separate research feature and its `research_jobs` table were removed in
 migration `0014`; research is now a note tag and a playbook, not a job queue.
+
+Finance has two ledger sources: existing manual `finance_entries` and imported
+`finance_transactions`. The canonical overview combines them without copying
+either into the other. Imported bank facts and owner annotations stay separate,
+so a re-import never overwrites a category, note or exclusion.
 
 ### AI and Telegram
 
@@ -230,6 +241,7 @@ Alembic revisions live in `apps/api/migrations/versions/`.
 | `0012` | Finance |
 | `0013` | Trips |
 | `0014` | Drop research/learning tables and the `research` report kind |
+| `0015` | Bank-ready accounts, imported ledger, balances, budget periods, connections and sync jobs |
 
 Run `make test-db` to exercise a disposable upgrade, rollback, role isolation,
 persistence and restore. Run `make backup` before applying a migration to real

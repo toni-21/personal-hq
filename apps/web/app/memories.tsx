@@ -222,7 +222,7 @@ export function MemoryPage({
     <section className="memory-page">
       <div className="page-head memory-head">
         <div>
-          <p className="eyebrow">Memory</p>
+          <p className="eyebrow">Open WebUI · Review</p>
           <h1>Memory</h1>
           <p>What the assistant remembers between conversations.</p>
         </div>

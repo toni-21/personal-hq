@@ -3,98 +3,24 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Literal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import (
-    Column,
-    Date,
-    DateTime,
-    ForeignKey,
-    Index,
-    Integer,
-    Numeric,
-    String,
-    Table,
-    Text,
-    Uuid,
-    func,
-    select,
+from sqlalchemy import func, select
+
+from app import auth, database, finance_ledger
+from app.finance_models import (
+    finance_accounts,
+    finance_budget_periods,
+    finance_budgets,
+    finance_connections,
+    finance_entries,
+    finance_goals,
 )
+from app.owner import OWNER_ID
 
-from app import auth, database
-from app.owner import OWNER_ID, metadata
-
-stamp = DateTime(timezone=True)
 EntryKind = Literal["income", "expense", "saving"]
-
-finance_entries = Table(
-    "finance_entries",
-    metadata,
-    Column("id", Uuid, primary_key=True, default=uuid4),
-    Column(
-        "user_id",
-        Integer,
-        ForeignKey("owner_account.id", ondelete="CASCADE"),
-        nullable=False,
-        default=OWNER_ID,
-    ),
-    Column("kind", String(16), nullable=False),
-    Column("amount", Numeric(12, 2), nullable=False),
-    Column("category", String(60), nullable=False, default=""),
-    Column("note", Text, nullable=False, default=""),
-    Column("occurred_on", Date, nullable=False, default=date.today),
-    Column("created_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
-)
-Index(
-    "finance_entries_user_date_idx",
-    finance_entries.c.user_id,
-    finance_entries.c.occurred_on.desc(),
-)
-
-finance_budgets = Table(
-    "finance_budgets",
-    metadata,
-    Column("id", Uuid, primary_key=True, default=uuid4),
-    Column(
-        "user_id",
-        Integer,
-        ForeignKey("owner_account.id", ondelete="CASCADE"),
-        nullable=False,
-        default=OWNER_ID,
-    ),
-    Column("category", String(60), nullable=False),
-    Column("monthly_limit", Numeric(12, 2), nullable=False),
-    Column("created_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
-    Column("updated_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
-)
-Index(
-    "finance_budgets_user_category_idx",
-    finance_budgets.c.user_id,
-    func.lower(finance_budgets.c.category),
-    unique=True,
-)
-
-finance_goals = Table(
-    "finance_goals",
-    metadata,
-    Column("id", Uuid, primary_key=True, default=uuid4),
-    Column(
-        "user_id",
-        Integer,
-        ForeignKey("owner_account.id", ondelete="CASCADE"),
-        nullable=False,
-        default=OWNER_ID,
-    ),
-    Column("name", String(80), nullable=False),
-    Column("target_amount", Numeric(12, 2), nullable=False),
-    Column("saved_amount", Numeric(12, 2), nullable=False, default=0),
-    Column("target_date", Date),
-    Column("created_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
-    Column("updated_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
-)
-Index("finance_goals_user_idx", finance_goals.c.user_id)
 
 
 def _require(request: Request) -> None:
@@ -135,6 +61,39 @@ def _goal(row: Any) -> dict[str, Any]:
         "saved_amount": _number(row["saved_amount"]),
         "target_date": row["target_date"].isoformat() if row["target_date"] else None,
         "updated_at": auth.utc(row["updated_at"]).isoformat(),
+    }
+
+
+def _account(row: Any) -> dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "bank_name": row["bank_name"],
+        "nickname": row["nickname"],
+        "masked_id": row["masked_id"],
+        "currency": row["currency"],
+        "kind": row["kind"],
+        "active": bool(row["active"]),
+        "connection_id": str(row["connection_id"]) if row["connection_id"] else None,
+        "updated_at": auth.utc(row["updated_at"]).isoformat(),
+    }
+
+
+def _connection(row: Any) -> dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "bank_name": row["bank_name"],
+        "environment": row["environment"],
+        "status": row["status"],
+        "expires_at": auth.utc(row["expires_at"]).isoformat()
+        if row["expires_at"]
+        else None,
+        "last_sync_at": auth.utc(row["last_sync_at"]).isoformat()
+        if row["last_sync_at"]
+        else None,
+        "last_success_at": auth.utc(row["last_success_at"]).isoformat()
+        if row["last_success_at"]
+        else None,
+        "last_error": row["last_error"],
     }
 
 
@@ -196,11 +155,82 @@ class GoalEdit(BaseModel):
         return self
 
 
+class AccountCreate(BaseModel):
+    bank_name: str = Field(default="", max_length=80)
+    nickname: str = Field(min_length=1, max_length=80)
+    masked_id: str = Field(default="", max_length=80)
+    currency: str = Field(default="GBP", min_length=3, max_length=3)
+    kind: Literal["current", "savings", "credit"] = "current"
+
+
+class AccountEdit(BaseModel):
+    bank_name: str | None = Field(default=None, max_length=80)
+    nickname: str | None = Field(default=None, min_length=1, max_length=80)
+    masked_id: str | None = Field(default=None, max_length=80)
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    kind: Literal["current", "savings", "credit"] | None = None
+    active: bool | None = None
+
+    @model_validator(mode="after")
+    def require_a_field(self) -> "AccountEdit":
+        if not self.model_fields_set:
+            raise ValueError("At least one field is required.")
+        return self
+
+
+class ImportRow(BaseModel):
+    provider_id: str = Field(min_length=1, max_length=200)
+    kind: Literal["purchase", "refund", "income", "saving", "fee", "transfer"] = (
+        "purchase"
+    )
+    status: Literal["pending", "booked"] = "booked"
+    booked_on: date | None = None
+    value_on: date
+    amount_minor: int = Field(gt=0)
+    currency: str = Field(default="GBP", min_length=3, max_length=3)
+    gbp_minor: int | None = Field(default=None, gt=0)
+    fx_rate: Decimal | None = Field(default=None, gt=0)
+    merchant: str = Field(default="", max_length=200)
+    reference: str = Field(default="", max_length=200)
+    category: str = Field(default="", max_length=60)
+    note: str = Field(default="", max_length=2000)
+
+
+class ImportRequest(BaseModel):
+    account_id: UUID
+    source: Literal["enable_banking", "csv", "manual"] = "csv"
+    rows: list[ImportRow] = Field(min_length=1, max_length=1000)
+
+
+class AnnotationEdit(BaseModel):
+    category: str | None = Field(default=None, max_length=60)
+    note: str | None = Field(default=None, max_length=2000)
+    excluded: bool | None = None
+    excluded_reason: str | None = Field(default=None, max_length=200)
+    review_state: Literal["new", "categorised", "excluded", "review"] | None = None
+
+    @model_validator(mode="after")
+    def require_a_field(self) -> "AnnotationEdit":
+        if not self.model_fields_set:
+            raise ValueError("At least one field is required.")
+        return self
+
+
+class BudgetPeriodEdit(BaseModel):
+    month: str = Field(min_length=7, max_length=7)
+    allocation_minor: int = Field(ge=0)
+    carry_minor: int = Field(default=0)
+    closed: bool = False
+
+
 router = APIRouter(prefix="/api/finance")
 
 
 @router.get("")
-def read_finance(request: Request) -> dict[str, Any]:
+def read_finance(
+    request: Request,
+    month: str | None = None,
+) -> dict[str, Any]:
     _require(request)
     with database.engine().begin() as conn:
         entries = (
@@ -234,11 +264,238 @@ def read_finance(request: Request) -> dict[str, Any]:
             .mappings()
             .all()
         )
+        accounts = (
+            conn.execute(
+                select(finance_accounts)
+                .where(finance_accounts.c.user_id == OWNER_ID)
+                .order_by(finance_accounts.c.created_at)
+            )
+            .mappings()
+            .all()
+        )
+        overview = finance_ledger.overview(conn, month)
+        transactions = finance_ledger.ledger(conn, month, limit=100)
     return {
         "entries": [_entry(row) for row in entries],
         "budgets": [_budget(row) for row in budgets],
         "goals": [_goal(row) for row in goals],
+        "accounts": [_account(row) for row in accounts],
+        "transactions": transactions["rows"],
+        "overview": overview,
     }
+
+
+@router.get("/overview")
+def read_overview(
+    request: Request,
+    month: str | None = None,
+) -> dict[str, Any]:
+    _require(request)
+    with database.engine().begin() as conn:
+        return finance_ledger.overview(conn, month)
+
+
+@router.get("/transactions")
+def read_transactions(
+    request: Request,
+    month: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> dict[str, Any]:
+    _require(request)
+    limit = max(1, min(limit, 200))
+    offset = max(0, offset)
+    with database.engine().begin() as conn:
+        return finance_ledger.ledger(conn, month, limit=limit, offset=offset)
+
+
+@router.get("/accounts")
+def read_accounts(request: Request) -> list[dict[str, Any]]:
+    _require(request)
+    with database.engine().begin() as conn:
+        rows = (
+            conn.execute(
+                select(finance_accounts)
+                .where(finance_accounts.c.user_id == OWNER_ID)
+                .order_by(finance_accounts.c.created_at)
+            )
+            .mappings()
+            .all()
+        )
+    return [_account(row) for row in rows]
+
+
+@router.post("/accounts", status_code=201)
+def create_account(request: Request, data: AccountCreate) -> dict[str, Any]:
+    _require(request)
+    with database.engine().begin() as conn:
+        row = (
+            conn.execute(
+                finance_accounts.insert()
+                .values(
+                    user_id=OWNER_ID,
+                    bank_name=data.bank_name.strip(),
+                    nickname=data.nickname.strip(),
+                    masked_id=data.masked_id.strip(),
+                    currency=data.currency.upper(),
+                    kind=data.kind,
+                )
+                .returning(finance_accounts)
+            )
+            .mappings()
+            .one()
+        )
+    return _account(row)
+
+
+@router.patch("/accounts/{account_id}")
+def update_account(
+    account_id: UUID, request: Request, data: AccountEdit
+) -> dict[str, Any]:
+    _require(request)
+    changes = data.model_dump(exclude_unset=True)
+    if isinstance(changes.get("currency"), str):
+        changes["currency"] = changes["currency"].upper()
+    with database.engine().begin() as conn:
+        row = (
+            conn.execute(
+                finance_accounts.update()
+                .where(
+                    finance_accounts.c.id == account_id,
+                    finance_accounts.c.user_id == OWNER_ID,
+                )
+                .values(**changes, updated_at=datetime.now(UTC))
+                .returning(finance_accounts)
+            )
+            .mappings()
+            .one_or_none()
+        )
+    if row is None:
+        raise HTTPException(404, "Finance account not found.")
+    return _account(row)
+
+
+@router.post("/transactions/import")
+def import_transactions(request: Request, data: ImportRequest) -> dict[str, int]:
+    _require(request)
+    with database.engine().begin() as conn:
+        try:
+            return finance_ledger.import_rows(
+                conn,
+                data.account_id,
+                data.source,
+                [row.model_dump() for row in data.rows],
+            )
+        except ValueError:
+            raise HTTPException(404, "Finance account not found.") from None
+
+
+@router.patch("/transactions/{transaction_id}/annotations")
+def annotate_transaction(
+    transaction_id: UUID, request: Request, data: AnnotationEdit
+) -> dict[str, Any]:
+    _require(request)
+    with database.engine().begin() as conn:
+        row = finance_ledger.annotate(
+            conn, transaction_id, data.model_dump(exclude_unset=True)
+        )
+    if row is None:
+        raise HTTPException(404, "Finance transaction not found.")
+    return row
+
+
+@router.put("/budgets/{budget_id}/period")
+def set_budget_period(
+    budget_id: UUID, request: Request, data: BudgetPeriodEdit
+) -> dict[str, Any]:
+    _require(request)
+    try:
+        month = finance_ledger.month_start(data.month)
+    except ValueError:
+        raise HTTPException(422, "Month must be YYYY-MM.") from None
+    with database.engine().begin() as conn:
+        budget = (
+            conn.execute(
+                select(finance_budgets).where(
+                    finance_budgets.c.id == budget_id,
+                    finance_budgets.c.user_id == OWNER_ID,
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if budget is None:
+            raise HTTPException(404, "Budget not found.")
+        existing = (
+            conn.execute(
+                select(finance_budget_periods).where(
+                    finance_budget_periods.c.user_id == OWNER_ID,
+                    func.lower(finance_budget_periods.c.category)
+                    == budget["category"].lower(),
+                    finance_budget_periods.c.month == month,
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        values = {
+            "allocation_minor": data.allocation_minor,
+            "carry_minor": data.carry_minor,
+            "closed_at": datetime.now(UTC) if data.closed else None,
+            "updated_at": datetime.now(UTC),
+        }
+        if existing is None:
+            row = (
+                conn.execute(
+                    finance_budget_periods.insert()
+                    .values(
+                        user_id=OWNER_ID,
+                        category=budget["category"],
+                        month=month,
+                        **values,
+                    )
+                    .returning(finance_budget_periods)
+                )
+                .mappings()
+                .one()
+            )
+        else:
+            row = (
+                conn.execute(
+                    finance_budget_periods.update()
+                    .where(finance_budget_periods.c.id == existing["id"])
+                    .values(**values)
+                    .returning(finance_budget_periods)
+                )
+                .mappings()
+                .one()
+            )
+    return {
+        "id": str(row["id"]),
+        "category": row["category"],
+        "month": row["month"].isoformat(),
+        "allocation_minor": int(row["allocation_minor"]),
+        "carry_minor": int(row["carry_minor"]),
+        "closed": row["closed_at"] is not None,
+        "allocation": finance_ledger.money(int(row["allocation_minor"])),
+        "carry": finance_ledger.money(int(row["carry_minor"])),
+    }
+
+
+@router.get("/connections")
+def read_connections(request: Request) -> list[dict[str, Any]]:
+    _require(request)
+    with database.engine().begin() as conn:
+        rows = (
+            conn.execute(
+                select(finance_connections)
+                .where(finance_connections.c.user_id == OWNER_ID)
+                .order_by(finance_connections.c.created_at.desc())
+            )
+            .mappings()
+            .all()
+        )
+    return [_connection(row) for row in rows]
 
 
 @router.post("/entries", status_code=201)

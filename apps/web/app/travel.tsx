@@ -239,7 +239,7 @@ export function TravelPage({
     <section className="travel-page">
       <div className="page-head travel-head">
         <div>
-          <p className="eyebrow">Life & Travel</p>
+          <p className="eyebrow">Trips · Places</p>
           <h1>Life & Travel</h1>
           <p>Trips, places and plans.</p>
         </div>

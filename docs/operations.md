@@ -76,6 +76,12 @@ The AI panel header shows month-to-date OpenRouter spend against a £5 budget, w
 
 The hard stop is the per-key monthly limit in OpenRouter, not Personal HQ. Set that limit in the OpenRouter dashboard (use `round(HQ_AI_MONTHLY_BUDGET_GBP × HQ_GBP_USD_RATE, 2)` if you want the display budget and the provider limit to agree) and enable a monthly reset. Rotate the key in Open WebUI and `.env` together; the app warning cannot stop a call.
 
+## Finance ledger
+
+Finance supports manual income, expense and saving entries, monthly category budgets, accounts, savings goals and CSV statement import. The overview combines manual entries and imported bank rows; imported bank facts never overwrite local categories, notes or exclusions when the same statement is imported again.
+
+Live Enable Banking consent is **not enabled**. The Finance page says so. The temporary scheduled command is not wired; until the owner pilot is complete, use manual entries and CSV import only. See [Finance and Enable Banking](finance-enable-banking.md) for the CSV format, routes and provider next steps.
+
 ## Notes vault
 
 Notes are plain Markdown in a local vault, opened by Obsidian or any editor. The default path is `~/Documents/PersonalHQNotes`; set `HQ_NOTES_DIR` in `.env` to change it. The API mounts that folder writable at `/notes`, and `HQ_VAULT_NAME` supplies the Obsidian vault name for deep links. The Notes page lists and searches `.md` files and opens them with `obsidian://`; `.obsidian`, `.trash` and hidden files are ignored.

@@ -120,6 +120,12 @@ rejects traversal and keeps a maximum body size.
 If Open WebUI is unavailable, the endpoint returns a private `503` and the page
 shows an unavailable state rather than an empty list.
 
+Finance returns money as integer minor units plus decimal strings. The overview
+combines manual entries and imported bank rows, but never copies one into the
+other. CSV import is idempotent per `(user, account, provider_id)` and preserves
+local categories, notes and exclusions on re-import. See
+[Finance and Enable Banking](../finance-enable-banking.md).
+
 ### Reports and automation
 
 | Method | Path | Notes |
@@ -142,6 +148,14 @@ shows an unavailable state rather than an empty list.
 | `GET` | `/api/finance` | Entries, budgets and goals for the current month |
 | `POST/PATCH/DELETE` | `/api/finance/entries[/{id}]` | Income, expense, saving |
 | `POST/PATCH/DELETE` | `/api/finance/budgets[/{id}]` | Monthly category limits |
+| `PUT` | `/api/finance/budgets/{id}/period` | Month allocation, carry, close |
+| `GET/POST` | `/api/finance/accounts` | List or create accounts |
+| `PATCH` | `/api/finance/accounts/{id}` | Edit an account |
+| `GET` | `/api/finance/overview?month=` | Ledger and budget calculation |
+| `GET` | `/api/finance/transactions?month=&limit=&offset=` | Combined ledger |
+| `POST` | `/api/finance/transactions/import` | Idempotent statement import |
+| `PATCH` | `/api/finance/transactions/{id}/annotations` | Category, note, exclusion |
+| `GET` | `/api/finance/connections` | Bank connection status |
 | `POST/PATCH/DELETE` | `/api/finance/goals[/{id}]` | Savings goals |
 | `GET` | `/api/travel/trips` | List trips |
 | `POST/PATCH/DELETE` | `/api/travel/trips[/{id}]` | Create, edit, delete |

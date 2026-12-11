@@ -2,6 +2,7 @@
 import { ExternalLink, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usageView } from "./ai-usage.mjs";
+import { BrandMark } from "./illustrations";
 
 const MIN = 380;
 const MAX = 760;
@@ -37,6 +38,7 @@ export function AiPanel({
 }) {
   const [width, setWidth] = useState(DEFAULT);
   const [ready, setReady] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
   const [usage, setUsage] = useState<UsagePayload | null>(null);
   const [spendOpen, setSpendOpen] = useState(false);
   const dragging = useRef(false);
@@ -50,6 +52,7 @@ export function AiPanel({
   useEffect(() => {
     if (!open) {
       setSpendOpen(false);
+      setFrameReady(false);
       return;
     }
     let alive = true;
@@ -101,12 +104,12 @@ export function AiPanel({
     };
   }, [open, resize]);
 
-  if (!open) return null;
-
   const aiBase = (process.env.NEXT_PUBLIC_HQ_AI_URL || "").replace(/\/$/, "");
-  const url = ready
-    ? aiBase || `http://${window.location.hostname}:3000`
-    : "about:blank";
+  const host =
+    typeof window === "undefined" ? "localhost" : window.location.hostname;
+  const url = ready ? aiBase || `http://${host}:3000` : "about:blank";
+
+  if (!open) return null;
 
   async function openTab(event: React.MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -224,11 +227,24 @@ export function AiPanel({
         </div>
       ) : null}
       {ready ? (
-        <iframe
-          src={url}
-          title="Open WebUI"
-          allow="clipboard-read; clipboard-write"
-        />
+        <div className="ai-frame" aria-busy={!frameReady}>
+          {!frameReady ? (
+            <div className="ai-frame-loading" role="status">
+              <span className="mark" aria-hidden="true">
+                <BrandMark />
+              </span>
+              <b>Opening AI workspace</b>
+              <span>Loading Open WebUI…</span>
+            </div>
+          ) : null}
+          <iframe
+            className={frameReady ? "ready" : ""}
+            src={url}
+            title="Open WebUI"
+            allow="clipboard-read; clipboard-write"
+            onLoad={() => setFrameReady(true)}
+          />
+        </div>
       ) : null}
     </aside>
   );

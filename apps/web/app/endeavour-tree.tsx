@@ -1694,7 +1694,7 @@ export function ItemDetail({
             aria-label={
               checkedToday
                 ? `Undo today's check-in for ${item.name}`
-                : `Check in to ${item.name}`
+                : `Check in today for ${item.name}`
             }
             disabled={busy || item.status === "paused" || item.archived}
             onClick={toggleCheckin}

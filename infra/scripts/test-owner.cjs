@@ -154,6 +154,9 @@ async function main() {
 		console.log("Reports page and daily briefing passed.");
 		await page.getByRole("button", { name: "Finance", exact: true }).click();
 		await page.getByRole("heading", { name: "Finance", exact: true }).waitFor();
+		await page.getByRole("heading", { name: "Budgets", exact: true }).waitFor();
+		await page.getByRole("heading", { name: "Accounts", exact: true }).waitFor();
+		await page.getByRole("heading", { name: "Transactions", exact: true }).waitFor();
 		await audit(page, "finance");
 		console.log("Finance page passed.");
 		await page.getByRole("button", { name: "Life & Travel", exact: true }).click();

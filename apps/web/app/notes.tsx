@@ -5,6 +5,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import type { Endeavour, Item } from "./endeavours";
+import { FolioArt } from "./illustrations";
 import {
   attachKey,
   attachOptions,
@@ -930,7 +931,10 @@ function NotesPageView({
               ref={preview}
             >
               {!selected ? (
-                <p className="notes-state">Select a note to preview it.</p>
+                <div className="notes-state notes-state-empty">
+                  <FolioArt />
+                  <p>Select a note to preview it.</p>
+                </div>
               ) : detailLoading ? (
                 <p className="notes-state" role="status">
                   Loading note…

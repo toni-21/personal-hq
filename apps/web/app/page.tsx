@@ -41,6 +41,7 @@ import {
 } from "./endeavour-tree";
 import { useEndeavours } from "./endeavours";
 import { FinancePage, useFinance } from "./finance";
+import { BrandMark } from "./illustrations";
 import { MemoryPage, useMemories } from "./memories";
 import { filterMemories, memoryTypeLabel } from "./memory-helpers.mjs";
 import { matchesNote, noteParentLabel } from "./note-helpers.mjs";
@@ -508,11 +509,7 @@ function Dashboard({ owner, profile }: { owner: Owner; profile: Profile }) {
       <aside className="sidebar">
         <div className="brand">
           <span className="mark" aria-hidden="true">
-            <span className="eq">
-              <i />
-              <i />
-              <i />
-            </span>
+            <BrandMark />
           </span>
           Personal HQ
         </div>

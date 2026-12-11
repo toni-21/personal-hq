@@ -111,6 +111,9 @@ def probe() -> bool:
                     AND to_regclass('public.finance_entries') IS NOT NULL
                     AND to_regclass('public.finance_budgets') IS NOT NULL
                     AND to_regclass('public.finance_goals') IS NOT NULL
+                    AND to_regclass('public.finance_accounts') IS NOT NULL
+                    AND to_regclass('public.finance_transactions') IS NOT NULL
+                    AND to_regclass('public.finance_budget_periods') IS NOT NULL
                     AND to_regclass('public.trips') IS NOT NULL"""
                 )
             )

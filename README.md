@@ -23,8 +23,8 @@ your notes as plain Markdown in a vault you already own.
   knowledge surface; there is no separate knowledge silo.
 - **Daily and weekly reports** — generated from live records, saved before any
   AI summary, with automation failures on the same page.
-- **Finance** — income, expenses, savings, monthly category budgets and savings
-  goals.
+- **Finance** — a bank-ready ledger with manual entries, CSV statement import,
+  pending/refund-aware budgets, category review and savings goals.
 - **Life & Travel** — trips with dates, status and notes.
 - **AI workspace** — Open WebUI in a resizable panel with live, scoped tools.
   The assistant can create and edit records after confirmation; it cannot delete
