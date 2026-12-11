@@ -1,10 +1,13 @@
 # Finance and Enable Banking
 
-Status: **read-only sandbox adapter implemented**. The sandbox application is
-registered, the consent/callback flow is wired, and a real S-Pankki sandbox
-account synced 97 transactions line by line. The production application and UK
-bank consent are not enabled yet, so Revolut UK still needs the production
-setup below.
+Status: **read-only sandbox adapter implemented for supported EU/EEA banks**.
+The sandbox application is registered, the consent/callback flow is wired, and a
+real S-Pankki sandbox account synced 97 transactions line by line.
+
+**Enable Banking does not support UK banks.** `GET /aspsps?country=GB` returns an
+empty list and its market documentation omits the United Kingdom. Revolut UK
+therefore cannot be connected through Enable Banking, in sandbox or production.
+Use CSV import for UK accounts; see the UK section below.
 
 ## What works now
 
@@ -49,12 +52,11 @@ The first milestone is covered by tests:
 
 ## What is not connected yet
 
-- A production Enable Banking application. The sandbox application has no UK
-  banks: `GET /aspsps?country=GB` returns an empty list, so Revolut UK cannot be
-  linked in sandbox.
-- Production activation and restricted account linking. A production app needs
-  an HTTPS redirect URL and either a signed contract or “Activate by linking
-  accounts” for personal use.
+- A production Enable Banking application for supported countries. UK banks are
+  not available at all.
+- Production activation and restricted account linking for EU/EEA banks. A
+  production app needs an HTTPS redirect URL and either a signed contract or
+  “Activate by linking accounts” for personal use.
 - Automatic 12-hour sync and laptop-wake catch-up. Sync is manual for now.
 - Renewal prompts and a scheduler-only sync route.
 - Balance history charts, coverage/gap tracking and FX exception review.
@@ -146,7 +148,7 @@ The private key and session key must stay out of Git, logs, n8n history and
 model prompts. Account setup and application registration stay in the Enable
 Banking control panel; the app does not implement a duplicate setup API.
 
-## Production checklist (Revolut UK)
+## Production checklist (supported EU/EEA banks)
 
 1. Register a **Production** application in the Enable Banking control panel.
 2. Use an HTTPS redirect, for example
@@ -156,8 +158,28 @@ Banking control panel; the app does not implement a duplicate setup API.
 4. Activate the app by signing the agreement or by **Activate by linking
    accounts** for restricted personal use. Restricted apps only see the accounts
    linked to them.
-5. Open Finance → **Connect bank**, choose United Kingdom and Revolut, complete
-   consent, then run **Sync**.
+5. Open Finance → **Connect bank**, choose the supported country and bank,
+   complete consent, then run **Sync**.
+
+## UK banks
+
+Enable Banking has no UK coverage: its market list has no United Kingdom and
+`GET /aspsps?country=GB` is empty. Do not register a production application for
+Revolut UK or another UK-only bank.
+
+The mainstream UK aggregators are not a quick self-serve replacement for a
+personal project:
+
+- **TrueLayer** does not offer production access for personal, hobbyist or
+  non-commercial projects.
+- **Plaid** offers EU/UK production only through custom commercial plans.
+- **GoCardless Bank Account Data** stopped new onboarding in 2025; existing
+  accounts are unaffected.
+
+The practical UK path is the existing CSV import, which already handles
+Revolut-style exports and strips account numbers, sort codes, card numbers,
+IBANs and addresses. Live UK sync would need a commercially contracted provider
+and a new adapter; the connection/ledger model is provider-agnostic.
 
 ## Legal pages for the production application
 

@@ -84,7 +84,7 @@ Finance supports manual income, expense and saving entries, monthly category bud
 
 CSV import detects common bank header aliases locally, normalises dates and debit/credit columns, and ignores account numbers, sort codes, card numbers, IBANs, addresses and balances. If the headers are unfamiliar, **Map headers with AI** sends only the header names, never the statement values. Imported bank facts never overwrite local categories, notes or exclusions when the same statement is imported again.
 
-Enable Banking sandbox consent and read-only sync are implemented. The production app and UK bank pilot are **not enabled**; sync is manual through **Sync now**, and the 12-hour scheduler is not wired. Use manual entries and CSV import alongside. See [Finance and Enable Banking](finance-enable-banking.md) for the CSV format, routes and production checklist.
+Enable Banking sandbox consent and read-only sync are implemented for supported EU/EEA banks. Enable Banking has no UK coverage, so UK accounts use CSV import. Sync is manual through **Sync now**, and the 12-hour scheduler is not wired. See [Finance and Enable Banking](finance-enable-banking.md) for the CSV format, routes and production checklist.
 
 ## Notes vault
 
