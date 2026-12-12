@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import re
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
+
+logging.getLogger("pdfminer").setLevel(logging.ERROR)
 
 CSV_EXTENSIONS = {".csv", ".txt"}
 PDF_EXTENSIONS = {".pdf"}
@@ -198,11 +202,11 @@ def detect_bank(*parts: str) -> str:
 
 def _last4(text: str) -> str:
     match = re.search(
-        r"(?:account|acct|a/c|iban)[^0-9]{0,20}(?:[•x*\s]*)(\d{4})(?!\d)",
+        r"(?:account|acct|a/c|iban)[^0-9]{0,20}(?:[•x*\s]*)(\d{4,})(?!\d)",
         text,
         re.IGNORECASE,
     )
-    return match.group(1) if match else ""
+    return match.group(1)[-4:] if match else ""
 
 
 def _kind(bank: str, description: str, amount_minor: int) -> str:
@@ -211,7 +215,9 @@ def _kind(bank: str, description: str, amount_minor: int) -> str:
         return "refund"
     if re.search(r"\b(fee|fees|charge|charges)\b", text):
         return "fee"
-    if bank == "Trading 212" and ("deposit" in text or "withdrawal" in text):
+    if (bank == "Trading 212" and ("deposit" in text or "withdrawal" in text)) or (
+        "trading" in text and "212" in text
+    ):
         return "transfer"
     if "topup" in text or "top up" in text:
         return "income"
@@ -538,23 +544,194 @@ def _text_rows(text: str, bank: str) -> list[dict[str, Any]]:
     return rows
 
 
+def _lloyds_rows(page: Any) -> list[dict[str, Any]]:
+    words = page.extract_words(use_text_flow=True, keep_blank_chars=False)
+    groups: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for word in words:
+        groups[round(float(word["top"]))].append(word)
+    labels = {
+        "date",
+        "description",
+        "type",
+        "money",
+        "in",
+        "out",
+        "balance",
+        "(£)",
+        "column",
+        "blank.",
+        ".",
+        "..",
+    }
+    amount_re = re.compile(r"^[-−]?£?\d[\d,]*\.\d{2}$")
+    rows: list[dict[str, Any]] = []
+    occurrences: dict[str, int] = {}
+    for top in sorted(groups):
+        line = [
+            word
+            for word in groups[top]
+            if _text(word.get("text")).lower() not in labels
+        ]
+        if not line:
+            continue
+        date_words = [word for word in line if float(word["x1"]) < 115]
+        date_text = " ".join(str(word["text"]) for word in date_words).strip()
+        date_match = re.search(r"(\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4})", date_text)
+        if date_match:
+            date_text = date_match.group(1)
+        value_on = _parse_date(date_text)
+        if value_on is None:
+            continue
+        description_words = [word for word in line if 115 <= float(word["x0"]) < 260]
+        type_words = [word for word in line if 260 <= float(word["x0"]) < 315]
+        in_words = [
+            word
+            for word in line
+            if 315 <= float(word["x0"]) < 385 and amount_re.match(str(word["text"]))
+        ]
+        out_words = [
+            word
+            for word in line
+            if 390 <= float(word["x0"]) < 460 and amount_re.match(str(word["text"]))
+        ]
+        if not in_words and not out_words:
+            continue
+        description = _clean_description(*(word["text"] for word in description_words))
+        type_text = _clean_description(*(word["text"] for word in type_words))
+        incoming = _parse_amount(in_words[0]["text"]) if in_words else 0
+        outgoing = _parse_amount(out_words[0]["text"]) if out_words else 0
+        amount_minor = (incoming or 0) - abs(outgoing or 0)
+        if not amount_minor:
+            continue
+        kind_text = f"{description} {type_text}"
+        text = kind_text.lower()
+        is_trading_212 = "trading" in text and "212" in text
+        category = "investments" if is_trading_212 else ""
+        base = f"{value_on.isoformat()}|{abs(amount_minor)}|{_slug(description)}"
+        occurrences[base] = occurrences.get(base, 0) + 1
+        rows.append(
+            _row(
+                bank="Lloyds",
+                value_on=value_on,
+                amount_minor=amount_minor,
+                merchant=description or type_text or "Statement transaction",
+                currency="GBP",
+                status="booked",
+                category=category,
+                reference=type_text,
+                bank_id="",
+                occurrence=occurrences[base],
+                key_text=description or type_text,
+                kind_text=kind_text,
+            )
+        )
+    return rows
+
+
+def _trading_212_rows(text: str) -> list[dict[str, Any]]:
+    trade_re = re.compile(
+        r"^\s*(\d{4}-\d{2}-\d{2})\s+\d{2}:\d{2}:\d{2}\s+"
+        r"(\S+)\s+([A-Z0-9]+)\s+(\d+)\s+(Buy|Sell)\s+"
+        r"([\d.]+)\s+£([\d,.]+)\s+£([\d,.]+)"
+    )
+    event_re = re.compile(
+        r"^\s*(\d{4}-\d{2}-\d{2})\s+\d{2}:\d{2}:\d{2}\s+"
+        r"(.+?)\s+£([\d,]+(?:\.\d{1,2})?)\s*$"
+    )
+    rows: list[dict[str, Any]] = []
+    occurrences: dict[str, int] = {}
+    for line in text.splitlines():
+        trade = trade_re.match(line)
+        if trade:
+            value_on = _parse_date(trade.group(1))
+            if value_on is None:
+                continue
+            amount_minor = _parse_amount(trade.group(8))
+            if not amount_minor:
+                continue
+            merchant = f"{trade.group(5)} {trade.group(2)}"
+            reference = trade.group(4)
+            base = f"{value_on.isoformat()}|{abs(amount_minor)}|{_slug(merchant)}"
+            occurrences[base] = occurrences.get(base, 0) + 1
+            rows.append(
+                _row(
+                    bank="Trading 212",
+                    value_on=value_on,
+                    amount_minor=amount_minor,
+                    merchant=merchant,
+                    currency="GBP",
+                    status="booked",
+                    category="investments",
+                    reference=reference,
+                    bank_id="",
+                    occurrence=occurrences[base],
+                    key_text=merchant,
+                    kind_text="trading 212 buy sell",
+                )
+            )
+            continue
+        event = event_re.match(line)
+        if not event:
+            continue
+        value_on = _parse_date(event.group(1))
+        if value_on is None:
+            continue
+        amount_minor = _parse_amount(event.group(3))
+        if not amount_minor:
+            continue
+        merchant = _clean_description(event.group(2))
+        text_value = merchant.lower()
+        kind_text = (
+            "interest"
+            if "interest" in text_value or "dividend" in text_value
+            else "trading 212 deposit"
+        )
+        base = f"{value_on.isoformat()}|{abs(amount_minor)}|{_slug(merchant)}"
+        occurrences[base] = occurrences.get(base, 0) + 1
+        rows.append(
+            _row(
+                bank="Trading 212",
+                value_on=value_on,
+                amount_minor=amount_minor,
+                merchant=merchant,
+                currency="GBP",
+                status="booked",
+                category="investments",
+                reference="",
+                bank_id="",
+                occurrence=occurrences[base],
+                key_text=merchant,
+                kind_text=kind_text,
+            )
+        )
+    return rows
+
+
 def parse_pdf(data: bytes, filename: str) -> ParsedStatement:
     try:
         import pdfplumber
     except ImportError as error:
         raise StatementError("PDF support is not installed.") from error
+    rows: list[dict[str, Any]] = []
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
-            text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+            pages = list(pdf.pages)
+            text = "\n".join(page.extract_text() or "" for page in pages)
             tables = [
-                table for page in pdf.pages for table in (page.extract_tables() or [])
+                table for page in pages for table in (page.extract_tables() or [])
             ]
+            bank = detect_bank(text, filename)
+            if bank == "Lloyds":
+                for page in pages:
+                    rows.extend(_lloyds_rows(page))
+            elif bank == "Trading 212":
+                rows.extend(_trading_212_rows(text))
     except Exception as error:
         raise StatementError("This PDF could not be read.") from error
-    bank = detect_bank(text, filename)
-    rows: list[dict[str, Any]] = []
-    for table in tables:
-        rows.extend(_table_rows(table, bank or "Statement", text))
+    bank = bank or ""
+    if not rows:
+        for table in tables:
+            rows.extend(_table_rows(table, bank or "Statement", text))
     if not rows:
         rows = _text_rows(text, bank or "Statement")
     if not rows:

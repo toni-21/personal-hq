@@ -5272,6 +5272,10 @@ nav[aria-label="Workspace"] {
   color: var(--green-text);
 }
 
+.tx-amount.transfer {
+  color: var(--muted);
+}
+
 .finance-category-select {
   width: 100%;
   max-width: 100%;

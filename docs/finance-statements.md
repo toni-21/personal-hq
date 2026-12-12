@@ -34,11 +34,13 @@ a new row. This is unavoidable without a bank transaction id.
 - **Revolut CSV** — `Type`, `Started Date`, `Completed Date`, `Description`,
   `Amount`, `Currency`, `State`. Card payments and transfers become purchases,
   top-ups and credits become income, refunds and fees are detected.
-- **Lloyds CSV** — `Transaction Date`, `Transaction Type`,
-  `Transaction Description`, `Debit Amount`, `Credit Amount`.
-- **Trading 212 PDF/CSV** — buys become purchases, sells and dividends become
-  income, deposits and withdrawals become transfers, fees stay fees, and the
-  category is `investments`.
+- **Lloyds CSV and PDF** — CSV uses `Transaction Date`, `Transaction Type`,
+  `Transaction Description`, `Debit Amount`, `Credit Amount`. Lloyds PDFs are
+  read by positioned columns because their text layer interleaves the headers.
+- **Trading 212 PDF/CSV** — executed buys and sells, deposits and withdrawals
+  are recorded as transfers so they do not double-count as spending or income.
+  Interest and dividends are income. Fees stay fees and the category is
+  `investments`. The statement's trades and cash transactions are both read.
 - **Other banks** — common date, description, amount, debit, credit, currency and
   status headers are recognised. PDFs are read through table extraction first,
   then a line-based fallback.

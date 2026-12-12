@@ -749,7 +749,12 @@ function isDebit(transaction: Transaction) {
   return transaction.kind === "purchase" || transaction.kind === "fee";
 }
 
+function isCredit(transaction: Transaction) {
+  return !isDebit(transaction) && transaction.kind !== "transfer";
+}
+
 function signedAmount(transaction: Transaction) {
+  if (transaction.kind === "transfer") return 0;
   return isDebit(transaction) ? -transaction.gbp_minor : transaction.gbp_minor;
 }
 
@@ -1307,7 +1312,7 @@ export function FinancePage({
     if (statusFilter !== "all" && transaction.status !== statusFilter)
       return false;
     if (amountFilter === "debit" && !isDebit(transaction)) return false;
-    if (amountFilter === "credit" && isDebit(transaction)) return false;
+    if (amountFilter === "credit" && !isCredit(transaction)) return false;
     return true;
   });
   const sortedTransactions = [...filteredTransactions].sort((left, right) => {
@@ -1914,6 +1919,7 @@ export function FinancePage({
                   <tbody>
                     {sortedTransactions.map((transaction) => {
                       const debit = isDebit(transaction);
+                      const transfer = transaction.kind === "transfer";
                       const pending = transaction.status === "pending";
                       return (
                         <tr key={transaction.id}>
@@ -1972,9 +1978,11 @@ export function FinancePage({
                             </span>
                           </td>
                           <td
-                            className={`tx-amount ${debit ? "debit" : "credit"}`}
+                            className={`tx-amount ${
+                              transfer ? "transfer" : debit ? "debit" : "credit"
+                            }`}
                           >
-                            {debit ? "−" : "+"}
+                            {transfer ? "" : debit ? "−" : "+"}
                             {money(transaction.gbp_minor / 100)}
                           </td>
                         </tr>

@@ -1,7 +1,11 @@
+from typing import Any
+
 from app.finance_statements import (
     StatementError,
+    _lloyds_rows,
     _table_rows,
     _text_rows,
+    _trading_212_rows,
     parse_csv,
     parse_statement,
 )
@@ -81,3 +85,69 @@ def test_unknown_file_type_is_rejected() -> None:
         assert "CSV or PDF" in str(error)
     else:
         raise AssertionError("expected StatementError")
+
+
+class _FakePage:
+    def __init__(self, words: list[dict[str, Any]]) -> None:
+        self.words = words
+
+    def extract_words(self, **_kwargs: Any) -> list[dict[str, Any]]:
+        return self.words
+
+
+def _word(text: str, x0: float, x1: float, top: float) -> dict[str, Any]:
+    return {"text": text, "x0": x0, "x1": x1, "top": top}
+
+
+def test_lloyds_positioned_words_are_read_by_column() -> None:
+    page = _FakePage(
+        [
+            _word("Date", 57, 57.1, 339.7),
+            _word("Description", 122, 122.4, 339.7),
+            _word("Type", 270, 270.9, 339.7),
+            _word("Money", 453, 453.1, 339.7),
+            _word("Out", 453.1, 453.2, 339.7),
+            _word("01", 57, 67, 341.6),
+            _word("Dec", 69.5, 85.5, 341.6),
+            _word("26", 88, 98, 341.6),
+            _word("COFFEE", 122.2, 146.2, 341.6),
+            _word("SHOP", 148.7, 184.2, 341.6),
+            _word("SO", 270.8, 283.8, 341.6),
+            _word("250.00", 425.8, 453.3, 341.6),
+            _word("1,000.00", 503, 538, 341.6),
+            _word("Money", 374.8, 375, 344.2),
+            _word("In", 375, 375, 344.2),
+            _word("02", 57, 67, 367.6),
+            _word("Dec", 69.5, 85.5, 367.6),
+            _word("26", 88, 98, 367.6),
+            _word("SALARY", 122.2, 171.7, 367.6),
+            _word("DEP", 270.8, 288.8, 367.6),
+            _word("2,000.00", 357.6, 375.1, 367.6),
+            _word("2,000.00", 503, 538, 367.6),
+        ]
+    )
+    rows = _lloyds_rows(page)
+    assert len(rows) == 2
+    assert rows[0]["merchant"] == "COFFEE · SHOP"
+    assert rows[0]["amount_minor"] == 25000
+    assert rows[0]["kind"] == "purchase"
+    assert rows[1]["amount_minor"] == 200000
+    assert rows[1]["kind"] == "income"
+
+
+def test_trading_212_trades_and_cash_events_parse() -> None:
+    text = """2026-12-07 08:00:31 VALL IE000VAHT5T0 61501158697 Buy 206.13 £3.624 £747.02 Market OTC Regular hours
+2026-12-07 08:00:31 VUAG IE00BFMXXD54 61501172970 Buy 2.32 £108.68 £252.99 Market OTC Regular hours
+2026-12-05 08:12:23 TRUELAYER_RECURRING £1,000
+2026-12-06 02:20:59 Interest on cash £0.11
+"""
+    rows = _trading_212_rows(text)
+    assert len(rows) == 4
+    assert rows[0]["merchant"] == "Buy VALL"
+    assert rows[0]["amount_minor"] == 74702
+    assert rows[0]["kind"] == "transfer"
+    assert rows[1]["merchant"] == "Buy VUAG"
+    assert rows[2]["merchant"] == "TRUELAYER_RECURRING"
+    assert rows[2]["kind"] == "transfer"
+    assert rows[3]["kind"] == "income"
+    assert rows[3]["amount_minor"] == 11
