@@ -124,7 +124,7 @@ Finance returns money as integer minor units plus decimal strings. The overview
 combines manual entries and imported bank rows, but never copies one into the
 other. CSV import is idempotent per `(user, account, provider_id)` and preserves
 local categories, notes and exclusions on re-import. See
-[Finance and Enable Banking](../finance-enable-banking.md).
+[Finance statements](../finance-statements.md).
 
 ### Reports and automation
 
@@ -156,13 +156,6 @@ local categories, notes and exclusions on re-import. See
 | `POST` | `/api/finance/transactions/import` | Idempotent statement import |
 | `POST` | `/api/finance/transactions/import/analyze` | AI maps header names only |
 | `PATCH` | `/api/finance/transactions/{id}/annotations` | Category, note, exclusion |
-| `GET` | `/api/finance/connections` | Bank connection status |
-| `GET` | `/api/finance/connections/meta` | Enable Banking application and countries |
-| `GET` | `/api/finance/connections/aspsps?country=` | Available banks in a country |
-| `POST` | `/api/finance/connections/start` | Create state and return consent URL |
-| `GET` | `/api/finance/connections/callback` | Validate state and exchange the code |
-| `POST` | `/api/finance/connections/{id}/sync` | Read balances and transactions |
-| `DELETE` | `/api/finance/connections/{id}` | Revoke the provider session |
 | `POST/PATCH/DELETE` | `/api/finance/goals[/{id}]` | Savings goals |
 | `GET` | `/api/travel/trips` | List trips |
 | `POST/PATCH/DELETE` | `/api/travel/trips[/{id}]` | Create, edit, delete |

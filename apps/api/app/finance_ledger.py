@@ -22,7 +22,6 @@ from app.finance_models import (
     finance_accounts,
     finance_budget_periods,
     finance_budgets,
-    finance_connections,
     finance_entries,
     finance_transactions,
 )
@@ -30,7 +29,6 @@ from app.owner import OWNER_ID
 
 RATE = Decimal(100)
 CENT = Decimal("0.01")
-STALE_AFTER = timedelta(hours=26)
 
 
 def month_start(value: str | date | None = None) -> date:
@@ -240,16 +238,6 @@ def overview(conn: Connection, month_value: str | date | None = None) -> dict[st
             finance_accounts.c.active.is_(True),
         )
     ).scalar_one()
-    connections = (
-        conn.execute(
-            select(finance_connections).where(
-                finance_connections.c.user_id == OWNER_ID,
-            )
-        )
-        .mappings()
-        .all()
-    )
-
     spend: dict[str, int] = defaultdict(int)
     pending: dict[str, int] = defaultdict(int)
     income = 0
@@ -330,29 +318,10 @@ def overview(conn: Connection, month_value: str | date | None = None) -> dict[st
     total_pending = sum(pending.values())
     total_limits = sum(row["effective_limit_minor"] for row in budget_rows)
     total_remaining = total_limits - total_spend
-    last_seen = _utc(max((row["last_seen_at"] for row in bank), default=None))
-    last_success = _utc(
-        max(
-            (row["last_success_at"] for row in connections if row["last_success_at"]),
-            default=None,
-        )
-    )
-    last_sync = last_success or last_seen
-    connected = any(row["status"] == "active" for row in connections)
-    stale = bool(
-        connected and last_sync and datetime.now(UTC) - last_sync > STALE_AFTER
-    )
-    today = date.today()
-    days_left = max(0, (end - today).days + 1) if start <= today <= end else 0
-
     return {
         "month": month.isoformat(),
         "currency": "GBP",
         "account_count": int(account_count),
-        "connected": connected,
-        "last_sync_at": last_sync.isoformat() if last_sync else None,
-        "stale": stale,
-        "days_left": days_left,
         "totals": {
             "income_minor": income,
             "spend_minor": total_spend,

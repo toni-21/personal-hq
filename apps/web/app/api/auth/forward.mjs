@@ -175,7 +175,7 @@ const reportPath = new RegExp(
   `^(?:(daily|weekly)|failures(?:/${uuid}/resolve)?|${uuid})?$`,
 );
 const financePath = new RegExp(
-  `^(?:entries(?:/${uuid})?|budgets(?:/${uuid}(?:/period)?)?|goals(?:/${uuid})?|accounts(?:/${uuid})?|transactions|transactions/import|transactions/import/analyze|transactions/${uuid}/annotations|overview|connections|connections/(?:start|callback|aspsps|meta)|connections/${uuid}(?:/sync)?)?$`,
+  `^(?:entries(?:/${uuid})?|budgets(?:/${uuid}(?:/period)?)?|goals(?:/${uuid})?|accounts(?:/${uuid})?|transactions|transactions/import|transactions/import/analyze|transactions/${uuid}/annotations|overview)?$`,
 );
 const travelPath = new RegExp(`^(?:trips(?:/${uuid})?)?$`);
 
@@ -277,18 +277,7 @@ export async function forwardReports(request, path, send = fetch) {
 function allowFinance(method, path) {
   if (!financePath.test(path)) return false;
   if (!path) return method === "GET";
-  if (path === "overview" || path === "connections") return method === "GET";
-  if (
-    path === "connections/meta" ||
-    path === "connections/aspsps" ||
-    path === "connections/callback"
-  )
-    return method === "GET";
-  if (path === "connections/start") return method === "POST";
-  if (path.startsWith("connections/")) {
-    const [, , action] = path.split("/");
-    return action === "sync" ? method === "POST" : method === "DELETE";
-  }
+  if (path === "overview") return method === "GET";
   if (path === "transactions") return method === "GET";
   if (path === "transactions/import" || path === "transactions/import/analyze")
     return method === "POST";

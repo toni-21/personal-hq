@@ -83,22 +83,6 @@ test("relays a 204 without trying to parse a body", async () => {
   assert.equal(response.status, 204);
   assert.equal(await response.text(), "");
 });
-test("relays the bank callback redirect with its location", async () => {
-  const response = await forwardFinance(
-    request("finance", "GET", "connections/callback"),
-    "connections/callback",
-    async () =>
-      new Response(null, {
-        status: 303,
-        headers: { location: "http://localhost:3000/#/finance" },
-      }),
-  );
-  assert.equal(response.status, 303);
-  assert.equal(
-    response.headers.get("location"),
-    "http://localhost:3000/#/finance",
-  );
-});
 test("prefers the current session cookie over a legacy path cookie", async () => {
   const response = await forward(
     post({ cookie: "hq_session=legacy; unrelated=private; hq_session=fresh" }),
@@ -756,17 +740,6 @@ test("finance forwards the ledger routes and rejects unknown paths", async () =>
     ["PUT", `budgets/${first}/period`, `/api/finance/budgets/${first}/period`],
     ["POST", "accounts", "/api/finance/accounts"],
     ["DELETE", `accounts/${first}`, `/api/finance/accounts/${first}`],
-    ["GET", "connections", "/api/finance/connections"],
-    ["GET", "connections/meta", "/api/finance/connections/meta"],
-    ["GET", "connections/aspsps", "/api/finance/connections/aspsps"],
-    ["GET", "connections/callback", "/api/finance/connections/callback"],
-    ["POST", "connections/start", "/api/finance/connections/start"],
-    [
-      "POST",
-      `connections/${first}/sync`,
-      `/api/finance/connections/${first}/sync`,
-    ],
-    ["DELETE", `connections/${first}`, `/api/finance/connections/${first}`],
   ];
   for (const [method, path, expected] of cases) {
     const response = await forwardFinance(

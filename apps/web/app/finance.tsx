@@ -14,7 +14,6 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import type {
   Account,
-  Connection,
   EntryKind,
   FinanceData,
   FinanceOverview,
@@ -542,12 +541,6 @@ function parseStatementCsv(
     "narrative",
     "memo",
   ]);
-  const providerIndex = find("provider_id", [
-    "provider_id",
-    "transaction_id",
-    "id",
-    "reference_id",
-  ]);
   const referenceIndex = find("reference", ["reference", "ref", "notes"]);
   const currencyIndex = find("currency", ["currency", "ccy"]);
   const kindIndex = find("kind", ["kind", "transaction_type", "type"]);
@@ -560,6 +553,7 @@ function parseStatementCsv(
     "settled_amount",
   ]);
   const rows: ImportRow[] = [];
+  const occurrences = new Map<string, number>();
   for (let index = 1; index < lines.length; index += 1) {
     if (rows.length >= 1000) break;
     const cells = csvCells(lines[index]);
@@ -626,16 +620,17 @@ function parseStatementCsv(
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 40);
+    const baseKey = `${dateValue}|${amountMinor}|${slug}`;
+    const occurrence = (occurrences.get(baseKey) ?? 0) + 1;
+    occurrences.set(baseKey, occurrence);
     const rawStatus = cell(statusIndex).toLowerCase();
     const status =
       rawStatus.includes("pending") || rawStatus.includes("authoris")
         ? "pending"
         : "booked";
     rows.push({
-      provider_id: String(
-        cell(providerIndex) ||
-          `csv-${dateValue}-${index}-${amountMinor}-${slug}`,
-      ).slice(0, 200),
+      provider_id:
+        `stmt-${dateValue}-${amountMinor}-${slug}-${occurrence}`.slice(0, 200),
       kind,
       status,
       value_on: dateValue,
@@ -1193,237 +1188,6 @@ function ImportDialog({
   );
 }
 
-type BankMeta = {
-  enabled: boolean;
-  name: string;
-  environment: string;
-  countries: string[];
-};
-
-type Bank = {
-  name: string;
-  country: string;
-  maximum_consent_validity: number | null;
-};
-
-const CONNECTION_STATUS: Record<string, string> = {
-  pending: "Waiting for consent",
-  active: "Connected",
-  expired: "Consent expired",
-  disconnected: "Disconnected",
-  error: "Needs attention",
-};
-
-function regionName(code: string) {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
-
-function connectionStatusLabel(connection: Connection) {
-  const status = CONNECTION_STATUS[connection.status] ?? connection.status;
-  if (connection.status !== "active") return status;
-  if (!connection.last_success_at) return `${status} · not synced yet`;
-  const date = new Date(connection.last_success_at);
-  if (Number.isNaN(date.getTime())) return status;
-  return `${status} · synced ${date.toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  })}`;
-}
-
-function BankConnectDialog({ onClose }: { onClose: () => void }) {
-  const [meta, setMeta] = useState<BankMeta | null>(null);
-  const [country, setCountry] = useState("");
-  const [banks, setBanks] = useState<Bank[]>([]);
-  const [bank, setBank] = useState("");
-  const [banksLoading, setBanksLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/finance/connections/meta", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        return (await response.json()) as BankMeta;
-      })
-      .then((result) => {
-        if (!alive) return;
-        setMeta(result);
-        if (!result.enabled) {
-          setError("Bank sync is not enabled in this build.");
-          return;
-        }
-        const countries = result.countries ?? [];
-        setCountry(
-          countries.includes("GB")
-            ? "GB"
-            : countries.includes("FI")
-              ? "FI"
-              : (countries[0] ?? ""),
-        );
-      })
-      .catch(() => {
-        if (alive) setError("Enable Banking is unavailable.");
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!country) return;
-    let alive = true;
-    setBanksLoading(true);
-    setError("");
-    fetch(
-      `/api/finance/connections/aspsps?country=${encodeURIComponent(country)}`,
-      { cache: "no-store" },
-    )
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        return (await response.json()) as Bank[];
-      })
-      .then((result) => {
-        if (!alive) return;
-        setBanks(result);
-        setBank("");
-      })
-      .catch(() => {
-        if (alive) {
-          setBanks([]);
-          setError("Banks could not be loaded for that country.");
-        }
-      })
-      .finally(() => {
-        if (alive) setBanksLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [country]);
-
-  async function connect() {
-    if (!bank || !country) return;
-    setBusy(true);
-    setError("");
-    try {
-      const response = await fetch("/api/finance/connections/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-HQ-Request": "1" },
-        body: JSON.stringify({ bank_name: bank, country }),
-      });
-      if (!response.ok) {
-        const detail = (await response.json().catch(() => ({}))) as {
-          detail?: string;
-        };
-        setError(detail.detail || "The bank link could not start.");
-        return;
-      }
-      const result = (await response.json()) as { url?: string };
-      if (!result.url) {
-        setError("Enable Banking did not return a consent link.");
-        return;
-      }
-      window.location.assign(result.url);
-    } catch {
-      setError("The bank link could not start.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const sandbox = meta?.environment === "sandbox";
-
-  return (
-    <dialog open className="finance-dialog" aria-label="Connect a bank">
-      <div className="import-body">
-        <div className="dialog-head">
-          <b>Connect a bank</b>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Close"
-            onClick={onClose}
-          >
-            ×
-          </button>
-        </div>
-        <p className="finance-note">
-          Read-only. Personal HQ never asks for your bank password, PIN or card
-          details.
-        </p>
-        {meta ? (
-          <>
-            <label>
-              Country
-              <select
-                value={country}
-                onChange={(event) => setCountry(event.target.value)}
-              >
-                {meta.countries.map((code) => (
-                  <option key={code} value={code}>
-                    {regionName(code)} ({code})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Bank
-              <select
-                value={bank}
-                onChange={(event) => setBank(event.target.value)}
-                disabled={banksLoading || !banks.length}
-              >
-                <option value="">
-                  {banksLoading ? "Loading banks…" : "Choose a bank"}
-                </option>
-                {banks.map((option) => (
-                  <option key={option.name} value={option.name}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {sandbox ? (
-              <p className="finance-note">
-                Sandbox has no UK banks. Use Mock ASPSP or a bank in the listed
-                country. Revolut UK needs a production application.
-              </p>
-            ) : null}
-            {!banksLoading && !banks.length ? (
-              <p className="finance-note">
-                No banks are available for this country in this environment.
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <p className="finance-note">Checking Enable Banking…</p>
-        )}
-        {error ? <p role="alert">{error}</p> : null}
-        <div className="import-actions">
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => void connect()}
-            disabled={busy || !bank}
-          >
-            {busy ? "Opening…" : "Continue to bank"}
-          </button>
-        </div>
-      </div>
-    </dialog>
-  );
-}
-
 const CATEGORIES = [
   "housing",
   "bills",
@@ -1459,7 +1223,6 @@ export function FinancePage({
     account?: Account;
   } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [bankOpen, setBankOpen] = useState(false);
   const [accountFilter, setAccountFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState("all");
   const [merchantFilter, setMerchantFilter] = useState("");
@@ -1491,7 +1254,6 @@ export function FinancePage({
   const overview =
     fetchedOverview ?? (data?.overview.month === month ? data.overview : null);
   const accounts = data?.accounts ?? [];
-  const connections = data?.connections ?? [];
   const goals = data?.goals ?? [];
   const transactions =
     ledgerRows ?? (data?.overview.month === month ? data.transactions : []);
@@ -1664,41 +1426,6 @@ export function FinancePage({
     }
   }
 
-  async function syncBank(id: string) {
-    setBusy(true);
-    setActionError("");
-    try {
-      const response = await fetch(`/api/finance/connections/${id}/sync`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-HQ-Request": "1" },
-      });
-      if (!response.ok) throw new Error();
-      await refresh();
-    } catch {
-      setActionError("The bank sync failed. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function disconnectBank(id: string) {
-    setBusy(true);
-    setActionError("");
-    try {
-      const response = await fetch(`/api/finance/connections/${id}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json", "X-HQ-Request": "1" },
-      });
-      if (!response.ok) throw new Error();
-      await refresh();
-      setConfirming(null);
-    } catch {
-      setActionError("The bank connection was not disconnected.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function categorise(id: string, category: string) {
     setBusy(true);
     setActionError("");
@@ -1829,13 +1556,7 @@ export function FinancePage({
         <span>
           {scopedView
             ? "Account view · budgets stay across all accounts"
-            : overview?.connected
-              ? overview.stale
-                ? "Bank data is stale"
-                : "Bank data is current"
-              : data?.bank_sync_enabled
-                ? "No bank connected"
-                : "Manual entries only"}
+            : "Statement ledger"}
         </span>
       </div>
 
@@ -2004,15 +1725,6 @@ export function FinancePage({
               >
                 <Upload aria-hidden="true" /> Import CSV
               </button>
-              {data?.bank_sync_enabled ? (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setBankOpen(true)}
-                >
-                  <Landmark aria-hidden="true" /> Connect bank
-                </button>
-              ) : null}
             </div>
             {accounts.length ? (
               <ul className="finance-list finance-accounts">
@@ -2095,81 +1807,9 @@ export function FinancePage({
                 </div>
               </div>
             )}
-            {connections.length ? (
-              <div className="finance-connections">
-                {connections.map((connection) => (
-                  <div className="finance-connection" key={connection.id}>
-                    <span
-                      className={`finance-conn-dot ${connection.status}`}
-                      aria-hidden="true"
-                    />
-                    <div className="finance-connection-info">
-                      <b>{connection.bank_name}</b>
-                      <small>
-                        {connectionStatusLabel(connection)} ·{" "}
-                        {connection.environment === "sandbox"
-                          ? "Sandbox"
-                          : "Live"}
-                      </small>
-                      {connection.last_error ? (
-                        <em className="finance-conn-error">
-                          {connection.last_error}
-                        </em>
-                      ) : null}
-                    </div>
-                    <div className="finance-connection-actions">
-                      {connection.status === "active" ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void syncBank(connection.id)}
-                          aria-label={`Sync ${connection.bank_name}`}
-                        >
-                          <RefreshCw aria-hidden="true" /> Sync
-                        </button>
-                      ) : null}
-                      {confirming === `connection:${connection.id}` ? (
-                        <>
-                          <button
-                            type="button"
-                            className="danger"
-                            disabled={busy}
-                            onClick={() => void disconnectBank(connection.id)}
-                          >
-                            Disconnect
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirming(null)}
-                            disabled={busy}
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setConfirming(`connection:${connection.id}`)
-                          }
-                          disabled={busy}
-                        >
-                          Disconnect
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : null}
             <p className="finance-note">
-              {data?.bank_sync_enabled
-                ? connections.some(
-                    (connection) => connection.status === "active",
-                  )
-                  ? "Bank sync is read-only. Use Sync to refresh balances and transactions."
-                  : "Connect a bank to read balances and transactions. Personal HQ never asks for your bank password."
-                : "Live bank sync is not connected in this build. Manual entries and CSV statements work now; Enable Banking is the next adapter."}
+              Send a CSV or PDF statement to the Telegram bot to import it.
+              Re-importing an updated statement updates matching transactions.
             </p>
           </section>
 
@@ -2351,8 +1991,8 @@ export function FinancePage({
                 <div>
                   <b>No transactions this month</b>
                   <p>
-                    Add a manual entry or import a CSV statement to start the
-                    ledger.
+                    Add a manual entry, or send a CSV or PDF statement to the
+                    Telegram bot, to start the ledger.
                   </p>
                 </div>
                 <button
@@ -2471,18 +2111,8 @@ export function FinancePage({
                 <small>unbudgeted categories</small>
               </div>
               <div>
-                <b>
-                  {overview?.connected
-                    ? overview.stale
-                      ? "Stale"
-                      : "Current"
-                    : "Manual"}
-                </b>
-                <small>
-                  {overview?.last_sync_at
-                    ? `Last sync ${overview.last_sync_at.slice(0, 10)}`
-                    : "No bank sync yet"}
-                </small>
+                <b>{accounts.length}</b>
+                <small>accounts in ledger</small>
               </div>
             </div>
             {overview?.unbudgeted.length ? (
@@ -2535,9 +2165,6 @@ export function FinancePage({
           onClose={() => setImportOpen(false)}
           onImported={refresh}
         />
-      ) : null}
-      {bankOpen ? (
-        <BankConnectDialog onClose={() => setBankOpen(false)} />
       ) : null}
     </section>
   );

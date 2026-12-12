@@ -18,8 +18,13 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     for sql in (
-        "DROP INDEX finance_accounts_provider_hash_idx",
-        "ALTER TABLE finance_accounts DROP COLUMN provider_account_hash",
-        "ALTER TABLE finance_connections DROP COLUMN country",
+        "DROP INDEX IF EXISTS finance_accounts_provider_hash_idx",
+        "ALTER TABLE finance_accounts DROP COLUMN IF EXISTS provider_account_hash",
     ):
         op.execute(sql)
+    op.execute(
+        """DO $$ BEGIN
+            ALTER TABLE finance_connections DROP COLUMN IF EXISTS country;
+        EXCEPTION WHEN undefined_table THEN NULL;
+        END $$"""
+    )

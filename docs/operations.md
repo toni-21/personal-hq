@@ -84,7 +84,7 @@ Finance supports manual income, expense and saving entries, monthly category bud
 
 CSV import detects common bank header aliases locally, normalises dates and debit/credit columns, and ignores account numbers, sort codes, card numbers, IBANs, addresses and balances. If the headers are unfamiliar, **Map headers with AI** sends only the header names, never the statement values. Imported bank facts never overwrite local categories, notes or exclusions when the same statement is imported again.
 
-Enable Banking sandbox consent and read-only sync are implemented for supported EU/EEA banks. Enable Banking has no UK coverage, so UK accounts use CSV import. Sync is manual through **Sync now**, and the 12-hour scheduler is not wired. See [Finance and Enable Banking](finance-enable-banking.md) for the CSV format, routes and production checklist.
+Statements are imported by sending a CSV or PDF to the Telegram bot. There is no live bank connection or open-banking adapter. See [Finance statements](finance-statements.md) for formats, overwrite behaviour and limits.
 
 ## Notes vault
 
@@ -116,7 +116,7 @@ The Reports header has an **n8n** link at `http://<current host>:5678`; it is al
 
 ### Telegram
 
-`HQ_TELEGRAM_BOT_TOKEN` and `HQ_TELEGRAM_CHAT_ID` enable the bot. Only that chat ID is accepted; other chats are ignored. Message the bot to talk to the Personal HQ assistant; it uses OpenRouter tool calling and live tools for Endeavours, items, commitments, notes, trips/social plans and read-only finance, with conversation history stored in PostgreSQL. Travel can be created or edited after confirmation; finance is read-only. If OpenRouter is unreachable it replies that the assistant is unavailable.
+`HQ_TELEGRAM_BOT_TOKEN` and `HQ_TELEGRAM_CHAT_ID` enable the bot. Only that chat ID is accepted; other chats are ignored. Message the bot to talk to the Personal HQ assistant, or send a CSV/PDF bank statement to import it. It uses OpenRouter tool calling and live tools for Endeavours, items, commitments, notes, trips/social plans and read-only finance, with conversation history stored in PostgreSQL. Travel can be created or edited after confirmation; finance is read-only. If OpenRouter is unreachable it replies that the assistant is unavailable.
 
 To find the chat ID, message the bot and read `getUpdates` from the Bot API, or use a Telegram ID helper. The bot only accepts the configured owner chat ID. End-of-week reminders are sent by n8n calling the reminder endpoint; only active commitments below their weekly target are included. No Telegram message is sent when every commitment is met.
 

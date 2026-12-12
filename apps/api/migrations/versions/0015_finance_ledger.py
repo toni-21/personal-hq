@@ -159,4 +159,4 @@ def downgrade() -> None:
         "finance_accounts",
         "finance_connections",
     ):
-        op.drop_table(table)
+        op.execute(f"DROP TABLE IF EXISTS {table} CASCADE")

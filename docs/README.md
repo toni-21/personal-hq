@@ -17,7 +17,7 @@ Start here, then follow the path that matches what you need.
 - [Automation](architecture/automation.md) — schedules, reports, Telegram and failures.
 - [Stack](architecture/stack.md) — services, versions, ports, volumes and limits.
 - [AI context engineering](architecture/ai-context.md) — the Hermes-inspired playbook layer.
-- [Finance and Enable Banking](finance-enable-banking.md) — ledger, CSV import and the bank adapter plan.
+- [Finance statements](finance-statements.md) — CSV/PDF import, accounts and the ledger.
 
 ## Project history
 

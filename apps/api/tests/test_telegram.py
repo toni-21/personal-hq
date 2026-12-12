@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, create_engine, select
 from sqlalchemy.pool import StaticPool
 
-from app import database, owner, telegram
+from app import database, finance_ledger, finance_statements, owner, telegram
 from app.endeavours import checkins, endeavour_items, ensure_general
 from app.main import app
 from app.owner import OWNER_ID
@@ -292,3 +292,73 @@ def test_missing_tool_arguments_return_a_safe_error(
     assert telegram._execute("search", {}) == {"error": "query is required."}
     assert telegram._execute("update_trip", {}) == {"error": "trip_id is required."}
     assert telegram._execute("check_in", {}) == {"error": "item_id is required."}
+
+
+def test_statement_rows_are_idempotent() -> None:
+    db, _ = build()
+    parsed = finance_statements.parse_csv(
+        (
+            b"Type,Started Date,Completed Date,Description,Amount,Currency,State\n"
+            b"Card Payment,2026-02-01 10:00:00,2026-02-01 10:00:01,Coffee,-3.50,GBP,COMPLETED\n"
+            b"Topup,2026-02-02 10:00:00,2026-02-02 10:00:01,Top up,10.00,GBP,COMPLETED\n"
+        ),
+        "revolut.csv",
+    )
+    with db.begin() as conn:
+        account = telegram._account_for_statement(conn, "Revolut", "GBP", "", "")
+        first = finance_ledger.import_rows(conn, account["id"], "csv", parsed.rows)
+    with db.begin() as conn:
+        account = telegram._account_for_statement(conn, "Revolut", "GBP", "", "")
+        second = finance_ledger.import_rows(conn, account["id"], "csv", parsed.rows)
+    assert first["inserted"] == 2
+    assert second["inserted"] == 0
+    assert second["updated"] == 2
+
+
+def test_document_update_is_stored_and_answered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db, _ = build()
+    monkeypatch.setenv("HQ_TELEGRAM_CHAT_ID", "123")
+    with (
+        patch.object(database, "engine", return_value=db),
+        patch.object(
+            telegram, "_import_document", return_value="Imported 2 rows."
+        ) as import_document,
+        patch.object(telegram, "send_message") as send,
+    ):
+        telegram._handle_update(
+            {
+                "update_id": 9,
+                "message": {
+                    "chat": {"id": 123},
+                    "caption": "Revolut",
+                    "document": {"file_name": "revolut.csv"},
+                },
+            }
+        )
+    import_document.assert_called_once()
+    send.assert_called_once_with(123, "Imported 2 rows.")
+    with db.begin() as conn:
+        rows = conn.execute(select(telegram_messages)).mappings().all()
+    assert [row["role"] for row in rows] == ["user", "assistant"]
+    assert "revolut.csv" in rows[0]["content"]
+
+
+def test_import_document_parses_and_writes_transactions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db, _ = build()
+    csv_bytes = (
+        b"Type,Started Date,Completed Date,Description,Amount,Currency,State\n"
+        b"Card Payment,2026-02-01 10:00:00,2026-02-01 10:00:01,Coffee,-3.50,GBP,COMPLETED\n"
+    )
+    monkeypatch.setattr(
+        telegram,
+        "_download_document",
+        lambda document: (csv_bytes, "revolut.csv"),
+    )
+    with patch.object(database, "engine", return_value=db):
+        answer = telegram._import_document({"file_name": "revolut.csv"}, "")
+    assert "1 new" in answer
+    assert "Revolut" in answer

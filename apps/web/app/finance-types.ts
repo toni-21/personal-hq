@@ -38,7 +38,6 @@ export type Account = {
   currency: string;
   kind: "current" | "savings" | "credit";
   active: boolean;
-  connection_id: string | null;
   updated_at: string;
 };
 
@@ -99,10 +98,6 @@ export type FinanceOverview = {
   month: string;
   currency: string;
   account_count: number;
-  connected: boolean;
-  last_sync_at: string | null;
-  stale: boolean;
-  days_left: number;
   totals: {
     income_minor: number;
     spend_minor: number;
@@ -127,25 +122,11 @@ export type FinanceOverview = {
   unbudgeted: CategoryStatus[];
 };
 
-export type Connection = {
-  id: string;
-  bank_name: string;
-  country: string;
-  environment: "sandbox" | "production" | string;
-  status: "pending" | "active" | "expired" | "disconnected" | "error" | string;
-  expires_at: string | null;
-  last_sync_at: string | null;
-  last_success_at: string | null;
-  last_error: string;
-};
-
 export type FinanceData = {
   entries: Entry[];
   budgets: Budget[];
   goals: Goal[];
   accounts: Account[];
-  connections: Connection[];
-  bank_sync_enabled: boolean;
   transactions: Transaction[];
   overview: FinanceOverview;
 };

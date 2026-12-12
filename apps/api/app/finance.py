@@ -1,24 +1,20 @@
 """Finance entries, budgets and savings goals."""
 
 import json
-import os
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 
-from app import auth, database, enable_banking, finance_bank_sync, finance_ledger
+from app import auth, database, finance_ledger
 from app.finance_models import (
     finance_accounts,
-    finance_balances,
     finance_budget_periods,
     finance_budgets,
-    finance_connections,
     finance_entries,
     finance_goals,
     finance_transactions,
@@ -87,28 +83,7 @@ def _account(row: Any) -> dict[str, Any]:
         "currency": row["currency"],
         "kind": row["kind"],
         "active": bool(row["active"]),
-        "connection_id": str(row["connection_id"]) if row["connection_id"] else None,
         "updated_at": auth.utc(row["updated_at"]).isoformat(),
-    }
-
-
-def _connection(row: Any) -> dict[str, Any]:
-    return {
-        "id": str(row["id"]),
-        "bank_name": row["bank_name"],
-        "country": row["country"],
-        "environment": row["environment"],
-        "status": row["status"],
-        "expires_at": auth.utc(row["expires_at"]).isoformat()
-        if row["expires_at"]
-        else None,
-        "last_sync_at": auth.utc(row["last_sync_at"]).isoformat()
-        if row["last_sync_at"]
-        else None,
-        "last_success_at": auth.utc(row["last_success_at"]).isoformat()
-        if row["last_success_at"]
-        else None,
-        "last_error": row["last_error"],
     }
 
 
@@ -221,7 +196,7 @@ class ImportRow(BaseModel):
 
 class ImportRequest(BaseModel):
     account_id: UUID
-    source: Literal["enable_banking", "csv", "manual"] = "csv"
+    source: Literal["csv", "manual"] = "csv"
     rows: list[ImportRow] = Field(min_length=1, max_length=1000)
 
 
@@ -233,11 +208,6 @@ class AnalyzeRequest(BaseModel):
         if any(len(header) > 80 for header in self.headers):
             raise ValueError("A header is too long.")
         return self
-
-
-class ConnectionStart(BaseModel):
-    bank_name: str = Field(min_length=1, max_length=120)
-    country: str = Field(min_length=2, max_length=2)
 
 
 class AnnotationEdit(BaseModel):
@@ -311,15 +281,6 @@ def read_finance(
             .mappings()
             .all()
         )
-        connections = (
-            conn.execute(
-                select(finance_connections)
-                .where(finance_connections.c.user_id == OWNER_ID)
-                .order_by(finance_connections.c.created_at.desc())
-            )
-            .mappings()
-            .all()
-        )
         overview = finance_ledger.overview(conn, month)
         transactions = finance_ledger.ledger(conn, month, limit=100)
     return {
@@ -327,8 +288,6 @@ def read_finance(
         "budgets": [_budget(row) for row in budgets],
         "goals": [_goal(row) for row in goals],
         "accounts": [_account(row) for row in accounts],
-        "connections": [_connection(row) for row in connections],
-        "bank_sync_enabled": enable_banking.configured(),
         "transactions": transactions["rows"],
         "overview": overview,
     }
@@ -448,12 +407,6 @@ def delete_account(account_id: UUID, request: Request) -> dict[str, bool]:
             finance_transactions.delete().where(
                 finance_transactions.c.user_id == OWNER_ID,
                 finance_transactions.c.account_id == account_id,
-            )
-        )
-        conn.execute(
-            finance_balances.delete().where(
-                finance_balances.c.user_id == OWNER_ID,
-                finance_balances.c.account_id == account_id,
             )
         )
         deleted = conn.execute(
@@ -664,309 +617,6 @@ def set_budget_period(
         "allocation": finance_ledger.money(int(row["allocation_minor"])),
         "carry": finance_ledger.money(int(row["carry_minor"])),
     }
-
-
-def _utc_value(value: Any) -> datetime | None:
-    if isinstance(value, datetime):
-        return auth.utc(value)
-    text = str(value or "").strip()
-    if not text:
-        return None
-    try:
-        parsed = datetime.fromisoformat(text)
-    except ValueError:
-        return None
-    return parsed.astimezone(UTC) if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
-@router.get("/connections")
-def read_connections(request: Request) -> list[dict[str, Any]]:
-    _require(request)
-    with database.engine().begin() as conn:
-        rows = (
-            conn.execute(
-                select(finance_connections)
-                .where(finance_connections.c.user_id == OWNER_ID)
-                .order_by(finance_connections.c.created_at.desc())
-            )
-            .mappings()
-            .all()
-        )
-    return [_connection(row) for row in rows]
-
-
-@router.get("/connections/meta")
-def connection_meta(request: Request) -> dict[str, Any]:
-    _require(request)
-    config = enable_banking.settings()
-    if not enable_banking.configured(config):
-        return {"enabled": False, "name": "", "environment": "", "countries": []}
-    try:
-        application = enable_banking.application(config)
-    except enable_banking.EnableBankingError as error:
-        raise HTTPException(503, error.detail) from None
-    return {
-        "enabled": True,
-        "name": str(application.get("name") or "Enable Banking"),
-        "environment": str(application.get("environment") or "").lower(),
-        "countries": [
-            str(country).upper()
-            for country in application.get("countries") or []
-            if str(country).strip()
-        ],
-    }
-
-
-@router.get("/connections/aspsps")
-def connection_aspsps(
-    request: Request,
-    country: str = Query(min_length=2, max_length=2),
-) -> list[dict[str, Any]]:
-    _require(request)
-    config = enable_banking.settings()
-    try:
-        enable_banking.require_configured(config)
-        rows = enable_banking.aspsps(country, config)
-    except enable_banking.EnableBankingError as error:
-        raise HTTPException(503, error.detail) from None
-    return [
-        {
-            "name": str(row.get("name") or ""),
-            "country": str(row.get("country") or country).upper()[:2],
-            "maximum_consent_validity": row.get("maximum_consent_validity"),
-        }
-        for row in rows
-        if row.get("name")
-    ]
-
-
-@router.post("/connections/start", status_code=201)
-def start_connection(request: Request, data: ConnectionStart) -> dict[str, Any]:
-    _require(request)
-    config = enable_banking.require_configured()
-    country = data.country.upper()
-    try:
-        application = enable_banking.application(config)
-        banks = enable_banking.aspsps(country, config)
-    except enable_banking.EnableBankingError as error:
-        raise HTTPException(503, error.detail) from None
-    enabled_countries = {
-        str(value).upper() for value in application.get("countries") or []
-    }
-    if enabled_countries and country not in enabled_countries:
-        raise HTTPException(422, f"{country} is not enabled for this application.")
-    bank = next(
-        (
-            row
-            for row in banks
-            if str(row.get("name") or "").casefold() == data.bank_name.casefold()
-        ),
-        None,
-    )
-    if bank is None:
-        raise HTTPException(422, "That bank is not available in this country.")
-    state_value = enable_banking.state()
-    now = datetime.now(UTC)
-    expires = now + timedelta(days=90)
-    maximum = bank.get("maximum_consent_validity")
-    if isinstance(maximum, int) and maximum > 0:
-        expires = min(expires, now + timedelta(seconds=maximum))
-    with database.engine().begin() as conn:
-        row = (
-            conn.execute(
-                finance_connections.insert()
-                .values(
-                    user_id=OWNER_ID,
-                    bank_name=str(bank.get("name") or data.bank_name)[:80],
-                    country=country,
-                    environment=str(
-                        application.get("environment") or "sandbox"
-                    ).lower()[:16],
-                    status="pending",
-                    state_hash=enable_banking.state_hash(state_value),
-                    state_expires_at=now + timedelta(minutes=10),
-                    expires_at=expires,
-                )
-                .returning(finance_connections)
-            )
-            .mappings()
-            .one()
-        )
-    try:
-        result = enable_banking.start_authorization(
-            bank_name=str(bank.get("name") or data.bank_name),
-            country=country,
-            state_value=state_value,
-            valid_until=expires,
-            config=config,
-        )
-    except enable_banking.EnableBankingError as error:
-        with database.engine().begin() as conn:
-            conn.execute(
-                finance_connections.update()
-                .where(finance_connections.c.id == row["id"])
-                .values(status="error", last_error=error.detail)
-            )
-        raise HTTPException(502, error.detail) from None
-    url = str(result.get("url") or "")
-    if not url:
-        raise HTTPException(502, "Enable Banking did not return a consent link.")
-    return {"url": url, "connection_id": str(row["id"])}
-
-
-@router.get("/connections/callback")
-def connection_callback(
-    request: Request,
-    code: str = "",
-    state: str = "",
-    error: str = "",
-    error_description: str = "",
-) -> RedirectResponse:
-    _require(request)
-    config = enable_banking.require_configured()
-    web = os.getenv("HQ_WEB_ORIGIN", "http://localhost:3100").rstrip("/")
-    if not state:
-        raise HTTPException(400, "The bank link is missing its state.")
-    state_digest = enable_banking.state_hash(state)
-    with database.engine().begin() as conn:
-        row = (
-            conn.execute(
-                select(finance_connections).where(
-                    finance_connections.c.user_id == OWNER_ID,
-                    finance_connections.c.state_hash == state_digest,
-                )
-            )
-            .mappings()
-            .one_or_none()
-        )
-        if (
-            row is None
-            or row["consumed_at"] is not None
-            or row["state_expires_at"] is None
-            or auth.utc(row["state_expires_at"]) <= datetime.now(UTC)
-        ):
-            raise HTTPException(400, "This bank link has expired.")
-        if error:
-            conn.execute(
-                finance_connections.update()
-                .where(finance_connections.c.id == row["id"])
-                .values(
-                    status="error",
-                    last_error=(error_description or error)[:500],
-                    consumed_at=datetime.now(UTC),
-                )
-            )
-            return RedirectResponse(f"{web}/#/finance", status_code=303)
-        if not code:
-            raise HTTPException(400, "Enable Banking did not return a code.")
-        try:
-            session = enable_banking.authorize_session(code, config)
-            application = enable_banking.application(config)
-        except enable_banking.EnableBankingError as provider:
-            conn.execute(
-                finance_connections.update()
-                .where(finance_connections.c.id == row["id"])
-                .values(
-                    status="error",
-                    last_error=provider.detail[:500],
-                    consumed_at=datetime.now(UTC),
-                )
-            )
-            return RedirectResponse(f"{web}/#/finance", status_code=303)
-        session_id = str(session.get("session_id") or "")
-        if not session_id:
-            raise HTTPException(502, "Enable Banking did not return a session.")
-        aspsp_value = session.get("aspsp")
-        aspsp: dict[str, Any] = aspsp_value if isinstance(aspsp_value, dict) else {}
-        bank_name = str(aspsp.get("name") or row["bank_name"])[:80]
-        country = str(aspsp.get("country") or row["country"]).upper()[:2]
-        access = session.get("access")
-        expiry = _utc_value(
-            access.get("valid_until") if isinstance(access, dict) else None
-        )
-        now = datetime.now(UTC)
-        conn.execute(
-            finance_connections.update()
-            .where(finance_connections.c.id == row["id"])
-            .values(
-                bank_name=bank_name,
-                country=country,
-                environment=str(application.get("environment") or "sandbox").lower()[
-                    :16
-                ],
-                status="active",
-                session_ref=enable_banking.encrypt_session(session_id, config),
-                expires_at=expiry or row["expires_at"],
-                consumed_at=now,
-                last_error="",
-                updated_at=now,
-            )
-        )
-        finance_bank_sync.upsert_accounts(conn, row["id"], bank_name, session)
-    try:
-        with database.engine().begin() as conn:
-            finance_bank_sync.sync_connection(conn, row["id"], config)
-    except (enable_banking.EnableBankingError, finance_bank_sync.BankSyncError) as sync:
-        with database.engine().begin() as conn:
-            conn.execute(
-                finance_connections.update()
-                .where(finance_connections.c.id == row["id"])
-                .values(last_error=str(sync)[:500])
-            )
-    return RedirectResponse(f"{web}/#/finance", status_code=303)
-
-
-@router.post("/connections/{connection_id}/sync")
-def sync_connection(connection_id: UUID, request: Request) -> dict[str, Any]:
-    _require(request)
-    config = enable_banking.require_configured()
-    try:
-        with database.engine().begin() as conn:
-            result = finance_bank_sync.sync_connection(conn, connection_id, config)
-    except enable_banking.EnableBankingError as error:
-        raise HTTPException(502, error.detail) from None
-    except finance_bank_sync.BankSyncError as error:
-        raise HTTPException(409, str(error)) from None
-    return {"synced": result}
-
-
-@router.delete("/connections/{connection_id}")
-def delete_connection(connection_id: UUID, request: Request) -> dict[str, bool]:
-    _require(request)
-    config = enable_banking.settings()
-    with database.engine().begin() as conn:
-        row = (
-            conn.execute(
-                select(finance_connections).where(
-                    finance_connections.c.id == connection_id,
-                    finance_connections.c.user_id == OWNER_ID,
-                )
-            )
-            .mappings()
-            .one_or_none()
-        )
-        if row is None:
-            raise HTTPException(404, "Bank connection not found.")
-        if row["session_ref"] and enable_banking.configured(config):
-            try:
-                session_id = enable_banking.decrypt_session(row["session_ref"], config)
-                enable_banking.delete_session(session_id, config)
-            except enable_banking.EnableBankingError:
-                pass
-        conn.execute(
-            finance_connections.update()
-            .where(finance_connections.c.id == row["id"])
-            .values(status="disconnected", last_error="", updated_at=datetime.now(UTC))
-        )
-        conn.execute(
-            finance_accounts.update()
-            .where(
-                finance_accounts.c.connection_id == row["id"],
-                finance_accounts.c.user_id == OWNER_ID,
-            )
-            .values(active=False, updated_at=datetime.now(UTC))
-        )
-    return {"deleted": True}
 
 
 @router.post("/entries", status_code=201)

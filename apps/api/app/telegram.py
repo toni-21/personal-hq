@@ -27,8 +27,9 @@ from sqlalchemy import (
     select,
 )
 
-from app import ai, database
+from app import ai, database, finance_ledger, finance_statements
 from app.endeavours import checkins, endeavour_items, local_today, week_start, zone_of
+from app.finance_models import finance_accounts
 from app.owner import OWNER_ID, metadata
 from app.reports import _openrouter
 
@@ -495,8 +496,11 @@ def _system() -> str:
         "with travellers, visa state, documents and itineraries. Finance is a "
         "live read-only ledger with budgets and transactions. "
         "Use the tools for live Endeavour, task, commitment, note, trip and "
-        "finance data. Never invent records. Ask before creating or changing "
-        "plans or structural data. Keep replies concise and suited to Telegram."
+        "finance data. The owner can send a CSV or PDF bank statement as a "
+        "document; it is imported automatically into the matching account, and "
+        "re-importing an updated statement updates matching transactions. "
+        "Never invent records. Ask before creating or changing plans or "
+        "structural data. Keep replies concise and suited to Telegram."
     )
 
 
@@ -594,6 +598,129 @@ def _updates(offset: int) -> list[dict[str, Any]]:
     return rows if isinstance(rows, list) else []
 
 
+def _download_document(document: dict[str, Any]) -> tuple[bytes, str]:
+    result = _telegram("getFile", {"file_id": document.get("file_id")})
+    if not isinstance(result, dict) or not result.get("file_path"):
+        raise finance_statements.StatementError("Telegram did not return the file.")
+    path = str(result["file_path"])
+    filename = str(document.get("file_name") or path.rsplit("/", 1)[-1] or "statement")
+    if "." not in filename:
+        mime = str(document.get("mime_type") or "")
+        filename += ".pdf" if mime == "application/pdf" else ".csv"
+    token = _setting("HQ_TELEGRAM_BOT_TOKEN")
+    request = urllib.request.Request(f"https://api.telegram.org/file/bot{token}/{path}")
+    try:
+        with urllib.request.urlopen(request, timeout=40) as response:
+            length = int(response.headers.get("Content-Length") or 0)
+            if length > finance_statements.MAX_FILE_BYTES:
+                raise finance_statements.StatementError(
+                    "The statement is larger than 10 MB."
+                )
+            data = response.read(finance_statements.MAX_FILE_BYTES + 1)
+    except (urllib.error.URLError, OSError, ValueError):
+        raise finance_statements.StatementError(
+            "Telegram could not deliver that file."
+        ) from None
+    if len(data) > finance_statements.MAX_FILE_BYTES:
+        raise finance_statements.StatementError("The statement is larger than 10 MB.")
+    return data, filename
+
+
+def _account_for_statement(
+    conn: Any,
+    bank: str,
+    currency: str,
+    last4: str,
+    caption: str,
+) -> Any:
+    rows = (
+        conn.execute(
+            select(finance_accounts).where(
+                finance_accounts.c.user_id == OWNER_ID,
+            )
+        )
+        .mappings()
+        .all()
+    )
+    target = caption.strip().lstrip("/").strip()
+    target_key = target.lower()
+    if target_key:
+        for row in rows:
+            if (
+                target_key in row["nickname"].lower()
+                or target_key in row["bank_name"].lower()
+            ):
+                return row
+    key = bank.strip().lower()
+    matches = [
+        row
+        for row in rows
+        if key
+        and key != "statement"
+        and (key in row["bank_name"].lower() or key in row["nickname"].lower())
+    ]
+    if last4:
+        preferred = [row for row in matches if row["account_last4"] == last4]
+        if preferred:
+            return preferred[0]
+    if matches:
+        return matches[0]
+    nickname = (target or bank or "Statement")[:80]
+    row = (
+        conn.execute(
+            finance_accounts.insert()
+            .values(
+                user_id=OWNER_ID,
+                bank_name=(bank or nickname)[:80],
+                nickname=nickname,
+                masked_id=f"•••• {last4}" if last4 else "",
+                account_last4=last4,
+                currency=(currency or "GBP").upper()[:3],
+                kind="current",
+                active=True,
+            )
+            .returning(finance_accounts)
+        )
+        .mappings()
+        .one()
+    )
+    return row
+
+
+def _import_document(document: dict[str, Any], caption: str) -> str:
+    try:
+        data, filename = _download_document(document)
+        parsed = finance_statements.parse_statement(data, filename)
+        with database.engine().begin() as conn:
+            account = _account_for_statement(
+                conn,
+                parsed.bank,
+                parsed.currency,
+                parsed.account_last4,
+                caption,
+            )
+            result = finance_ledger.import_rows(conn, account["id"], "csv", parsed.rows)
+        label = account["nickname"] or account["bank_name"] or "your account"
+        parts = [
+            f"{result['inserted']} new",
+            f"{result['updated']} updated",
+            f"{result['skipped']} skipped",
+        ]
+        return (
+            f"Imported {filename} into {label}: "
+            + ", ".join(parts)
+            + ". Re-importing the same statement updates matching transactions."
+        )
+    except finance_statements.StatementError as error:
+        return f"I couldn't import {document.get('file_name') or 'that statement'}: {error}"
+    except Exception:
+        log.exception("Statement import failed")
+        return (
+            "I couldn't import that statement. Send a CSV export or a supported "
+            "PDF, or try again."
+        )
+
+
 def _handle_update(update: dict[str, Any]) -> None:
     update_id = update.get("update_id")
     message = update.get("message")
@@ -604,19 +731,29 @@ def _handle_update(update: dict[str, Any]) -> None:
                 chat_id = chat.get("id") if isinstance(chat, dict) else None
                 owner = _setting("HQ_TELEGRAM_CHAT_ID")
                 if isinstance(chat_id, int) and str(chat_id) == owner:
-                    text = message.get("text")
-                    if isinstance(text, str) and text.strip():
-                        _store(chat_id, "user", text)
-                        try:
-                            answer = _chat(chat_id, text)
-                        except Exception:
-                            log.exception("Telegram chat failed")
-                            answer = (
-                                "Personal HQ AI is unavailable right now. "
-                                "Try again shortly."
-                            )
+                    document = message.get("document")
+                    if isinstance(document, dict):
+                        filename = str(document.get("file_name") or "statement")
+                        _store(chat_id, "user", f"Uploaded statement: {filename}")
+                        answer = _import_document(
+                            document, str(message.get("caption") or "")
+                        )
                         _store(chat_id, "assistant", answer)
                         send_message(chat_id, answer)
+                    else:
+                        text = message.get("text")
+                        if isinstance(text, str) and text.strip():
+                            _store(chat_id, "user", text)
+                            try:
+                                answer = _chat(chat_id, text)
+                            except Exception:
+                                log.exception("Telegram chat failed")
+                                answer = (
+                                    "Personal HQ AI is unavailable right now. "
+                                    "Try again shortly."
+                                )
+                            _store(chat_id, "assistant", answer)
+                            send_message(chat_id, answer)
         finally:
             _write_update_id(update_id)
 

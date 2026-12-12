@@ -1,4 +1,4 @@
-"""Finance tables, including the bank-ready ledger and budget periods."""
+"""Finance tables, statement ledger and budget periods."""
 
 from datetime import UTC, date, datetime
 from uuid import uuid4
@@ -93,51 +93,6 @@ finance_goals = Table(
 )
 Index("finance_goals_user_idx", finance_goals.c.user_id)
 
-finance_connections = Table(
-    "finance_connections",
-    metadata,
-    Column("id", Uuid, primary_key=True, default=uuid4),
-    Column(
-        "user_id",
-        Integer,
-        ForeignKey("owner_account.id", ondelete="CASCADE"),
-        nullable=False,
-        default=OWNER_ID,
-    ),
-    Column("bank_name", String(80), nullable=False, default=""),
-    Column("country", String(2), nullable=False, default=""),
-    Column("environment", String(16), nullable=False, default="sandbox"),
-    Column("status", String(16), nullable=False, default="pending"),
-    Column("session_ref", Text, nullable=False, default=""),
-    Column("expires_at", stamp),
-    Column("state_hash", Text),
-    Column("state_expires_at", stamp),
-    Column("consumed_at", stamp),
-    Column("last_sync_at", stamp),
-    Column("last_success_at", stamp),
-    Column("last_error", Text, nullable=False, default=""),
-    Column("created_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
-    Column("updated_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
-    CheckConstraint(
-        "environment IN ('sandbox','production')",
-        name="finance_connections_environment_check",
-    ),
-    CheckConstraint(
-        "status IN ('pending','active','expired','disconnected','error')",
-        name="finance_connections_status_check",
-    ),
-)
-Index(
-    "finance_connections_user_status_idx",
-    finance_connections.c.user_id,
-    finance_connections.c.status,
-)
-Index(
-    "finance_connections_state_idx",
-    finance_connections.c.state_hash,
-    unique=True,
-)
-
 finance_accounts = Table(
     "finance_accounts",
     metadata,
@@ -149,8 +104,6 @@ finance_accounts = Table(
         nullable=False,
         default=OWNER_ID,
     ),
-    Column("connection_id", Uuid, ForeignKey("finance_connections.id")),
-    Column("provider_account_hash", String(200)),
     Column("bank_name", String(80), nullable=False, default=""),
     Column("nickname", String(80), nullable=False, default=""),
     Column("masked_id", String(80), nullable=False, default=""),
@@ -173,13 +126,6 @@ Index(
     finance_accounts.c.user_id,
     finance_accounts.c.active,
 )
-Index(
-    "finance_accounts_provider_hash_idx",
-    finance_accounts.c.user_id,
-    finance_accounts.c.provider_account_hash,
-    unique=True,
-)
-
 finance_transactions = Table(
     "finance_transactions",
     metadata,
@@ -213,7 +159,7 @@ finance_transactions = Table(
     Column("excluded", Boolean, nullable=False, default=False),
     Column("excluded_reason", String(200), nullable=False, default=""),
     Column("review_state", String(16), nullable=False, default="new"),
-    Column("source", String(16), nullable=False, default="enable_banking"),
+    Column("source", String(16), nullable=False, default="csv"),
     Column("first_seen_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
     Column("last_seen_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
     Column("created_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
@@ -227,7 +173,7 @@ finance_transactions = Table(
         name="finance_transactions_status_check",
     ),
     CheckConstraint(
-        "source IN ('enable_banking','csv','manual')",
+        "source IN ('csv','manual')",
         name="finance_transactions_source_check",
     ),
     CheckConstraint(
@@ -264,40 +210,6 @@ Index(
     finance_transactions.c.value_on.desc(),
 )
 
-finance_balances = Table(
-    "finance_balances",
-    metadata,
-    Column("id", Uuid, primary_key=True, default=uuid4),
-    Column(
-        "user_id",
-        Integer,
-        ForeignKey("owner_account.id", ondelete="CASCADE"),
-        nullable=False,
-        default=OWNER_ID,
-    ),
-    Column(
-        "account_id",
-        Uuid,
-        ForeignKey("finance_accounts.id", ondelete="CASCADE"),
-        nullable=False,
-    ),
-    Column("type", String(24), nullable=False),
-    Column("amount_minor", BigInteger, nullable=False),
-    Column("currency", String(3), nullable=False, default="GBP"),
-    Column("as_of", stamp),
-    Column("fetched_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
-    CheckConstraint(
-        "type IN ('booked','available','expected')",
-        name="finance_balances_type_check",
-    ),
-)
-Index(
-    "finance_balances_account_idx",
-    finance_balances.c.user_id,
-    finance_balances.c.account_id,
-    finance_balances.c.fetched_at.desc(),
-)
-
 finance_budget_periods = Table(
     "finance_budget_periods",
     metadata,
@@ -331,38 +243,4 @@ Index(
     "finance_budget_periods_month_idx",
     finance_budget_periods.c.user_id,
     finance_budget_periods.c.month,
-)
-
-finance_sync_jobs = Table(
-    "finance_sync_jobs",
-    metadata,
-    Column("id", Uuid, primary_key=True, default=uuid4),
-    Column(
-        "user_id",
-        Integer,
-        ForeignKey("owner_account.id", ondelete="CASCADE"),
-        nullable=False,
-        default=OWNER_ID,
-    ),
-    Column(
-        "account_id",
-        Uuid,
-        ForeignKey("finance_accounts.id", ondelete="SET NULL"),
-    ),
-    Column("status", String(16), nullable=False, default="running"),
-    Column("started_at", stamp, nullable=False, default=lambda: datetime.now(UTC)),
-    Column("finished_at", stamp),
-    Column("imported_count", Integer, nullable=False, default=0),
-    Column("updated_count", Integer, nullable=False, default=0),
-    Column("skipped_count", Integer, nullable=False, default=0),
-    Column("error", Text, nullable=False, default=""),
-    CheckConstraint(
-        "status IN ('running','success','partial','failed')",
-        name="finance_sync_jobs_status_check",
-    ),
-)
-Index(
-    "finance_sync_jobs_user_started_idx",
-    finance_sync_jobs.c.user_id,
-    finance_sync_jobs.c.started_at.desc(),
 )

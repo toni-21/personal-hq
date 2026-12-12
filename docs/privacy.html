@@ -28,7 +28,7 @@
   <main>
     <div class="eyebrow"><a href="index.html">Personal HQ</a> · Privacy</div>
     <h1>Privacy policy</h1>
-    <p class="updated">Last updated 11 December 2026</p>
+    <p class="updated">Last updated 12 December 2026</p>
 
     <p>Personal HQ is a private, self-hosted application operated by its owner for personal use. This policy explains what personal data it processes, why, where it is stored, and how to remove it.</p>
 
@@ -39,7 +39,7 @@
     <ul>
       <li><strong>Workspace records:</strong> notes, Endeavours, tasks, commitments, travel and social plans, documents, itineraries, reports, memories and settings.</li>
       <li><strong>Finance records:</strong> manual entries, budgets, savings goals, account labels, masked account identifiers, account holder name, sort code, currency and last four digits.</li>
-      <li><strong>Bank data:</strong> with explicit consent, account names, masked account numbers, balances and transactions retrieved read-only through Enable Banking. Full online-banking credentials, PINs and passwords are never requested or stored.</li>
+      <li><strong>Statement data:</strong> CSV or PDF statements you choose to send to the Telegram bot, and the transactions parsed from them. Full online-banking credentials, PINs and passwords are never requested or stored.</li>
       <li><strong>Assistant data:</strong> messages sent to the assistant, tool results and AI usage records. Bank credentials are never sent to a model.</li>
       <li><strong>Session data:</strong> an HttpOnly authentication cookie and an encrypted reference to the bank consent session.</li>
     </ul>
@@ -47,24 +47,24 @@
     <h2>Why it is processed</h2>
     <ul>
       <li>To provide the workspace, finance ledger and assistant features requested by the owner.</li>
-      <li>To retrieve account information after the owner gives explicit consent through Enable Banking.</li>
+      <li>To parse statements and add their transactions to the ledger.</li>
       <li>To keep the service secure, diagnose failures and enforce the owner-only session.</li>
     </ul>
-    <p>The legal basis is consent for bank account access and the owner’s use of their own private application. Consent can be withdrawn at any time.</p>
+    <p>The legal basis is the owner’s use of their own private application and consent to process statements they choose to upload. Consent can be withdrawn at any time.</p>
 
     <h2>Where it is stored</h2>
-    <p>Workspace and finance records are stored in a PostgreSQL database on infrastructure controlled by the owner. Bank session references are encrypted at rest. Data is not sold, rented or shared for advertising.</p>
+    <p>Workspace and finance records are stored in a PostgreSQL database on infrastructure controlled by the owner. Statement files are parsed and then discarded; only normalised transactions are stored. Data is not sold, rented or shared for advertising.</p>
 
     <h2>Third parties</h2>
     <ul>
-      <li><strong>Enable Banking</strong> provides the read-only account information connection and consent flow. Its own privacy notice applies to that service.</li>
+      <li><strong>Telegram</strong> delivers the messages and statement files the owner sends to the bot. Its own privacy terms apply.</li>
       <li><strong>Open WebUI and the selected AI model provider</strong> process assistant messages and the context needed to answer a request. Finance tools are read-only and receive summaries or filtered transaction results, not bank credentials.</li>
       <li><strong>GitHub Pages</strong> hosts this policy and the terms page.</li>
     </ul>
     <p>Some providers may process data outside the UK or EEA. Where required, they rely on their own safeguards for international transfers.</p>
 
     <h2>Retention and deletion</h2>
-    <p>Data is kept until the owner deletes it or withdraws consent. Deleting a bank connection stops further syncs. Deleting an imported account removes its imported transactions and balance snapshots. Manual entries, budgets and other workspace records remain unless separately deleted. Encrypted backups may persist for a limited period before rotation.</p>
+    <p>Data is kept until the owner deletes it. Deleting an imported account removes its imported transactions and balance snapshots. Manual entries, budgets and other workspace records remain unless separately deleted. Encrypted backups may persist for a limited period before rotation.</p>
 
     <h2>Your rights</h2>
     <p>You can request access, correction, deletion, restriction or a copy of your data, and you can withdraw consent. Use the contact address above. You also have the right to complain to the UK Information Commissioner’s Office (<a href="https://ico.org.uk/">ico.org.uk</a>) or your local supervisory authority.</p>
@@ -73,7 +73,7 @@
     <p>Personal HQ uses an owner-session cookie for authentication. It does not use advertising cookies, third-party analytics or cross-site trackers.</p>
 
     <h2>Security</h2>
-    <p>Access is limited to the configured owner account. Bank connections are read-only, session references are encrypted, and the application does not initiate payments. No system is completely secure; keep the host, database and secrets protected.</p>
+    <p>Access is limited to the configured owner account. Statement files are parsed in memory or temporary storage and discarded, and the application does not initiate payments. No system is completely secure; keep the host, database and secrets protected.</p>
 
     <h2>Children</h2>
     <p>Personal HQ is not intended for children under 18.</p>

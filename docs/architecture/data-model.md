@@ -172,12 +172,9 @@ only available to the owner in the UI; the AI has no permanent-delete tool.
 | `finance_entries` | Income, expense or saving | `amount > 0`; `kind` in `income`, `expense`, `saving`; dates are local days |
 | `finance_budgets` | Monthly limit per category | One budget per case-insensitive category; limit > 0 |
 | `finance_goals` | Savings target and progress | Target > 0; saved amount cannot be negative |
-| `finance_accounts` | Manual or bank-linked account | Current/savings/credit; optional connection; holder, sort code and last four digits only |
-| `finance_transactions` | Imported bank rows | Idempotent by `(user, account, provider_id)`; pending/booked; exact minor units |
-| `finance_balances` | Bank balance snapshots | Booked/available/expected, kept separate |
+| `finance_accounts` | Manual or statement-matched account | Current/savings/credit; holder, sort code and last four digits only |
+| `finance_transactions` | Statement or manual rows | Idempotent by `(user, account, provider_id)`; pending/booked; exact minor units |
 | `finance_budget_periods` | Monthly allocation snapshot | Unique category/month; allocation and carry in minor units |
-| `finance_connections` | Consent attempt/session state | Provider status, expiry, state hash, last sync/error |
-| `finance_sync_jobs` | Sync audit | Counts, status, bounded error |
 | `trips` | Trips and social plans | Kind `trip`/`social`; travellers, visa state, JSON document checklist and itinerary; dates optional |
 
 Currency is GBP in the current UI. The data model stores amounts, not a currency

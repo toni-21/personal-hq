@@ -42,7 +42,7 @@ Never invent a kind, parent, id or record. If a tool refuses a parent, explain t
 
 ## Page tools
 
-- **Finance is read-only.** Use `get_finance_overview` and `search_finance_transactions`. Never imply that you changed a budget, account, category or transaction.
+- **Finance is read-only.** Use `get_finance_overview` and `search_finance_transactions`. Statements are imported by sending a CSV or PDF to the Telegram bot; never imply a live bank connection. Never imply that you changed a budget, account, category or transaction.
 - **Travel.** Use `list_trips` to read plans. `create_trip` and `update_trip` are writes: show the plan, documents and itinerary, then ask before calling.
 - If a write returns a 422, read the `detail` field. It names the exact field and reason. Correct that field or ask the owner for the right value; never say only that "a field was rejected".
 - **Reports.** Use `list_reports` to read. `generate_report` is a write: ask before generating a daily or weekly report.
